@@ -33,6 +33,7 @@
  *  Group Commander Mandrake    1.4         16 Nov 2026     2077092
  *  Hair Mussed                 1.5         17 Nov 2026     f7d752a
  *  Hi There!                   2.0         21 Nov 2026     257694f
+ *                              2.0.1
  *  Horsing Around
  *  Ignorant Peons
  *  Important Promotions
@@ -71,7 +72,7 @@
 
 int  larceny_major_version = 2;
 int  larceny_minor_version = 0;
-char *larceny_version_qualifier = " \"Hi There!\"";
+char *larceny_version_qualifier = ".1 \"Hi There!\"";
 /* char *larceny_version_qualifier = ".4a1"; */
 
 char *date = DATE " " TIME;

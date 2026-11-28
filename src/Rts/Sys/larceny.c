@@ -82,7 +82,6 @@ static void print_banner(void) {
 }
 
 static void print_Vbanner(void) {    /* SRFI 176 Version flag syntax */
-  print_banner();
   consolemsg( "(release.name \"%s\")",
               larceny_system_name );
   consolemsg( "(version %d.%d)",
