@@ -315,7 +315,7 @@
 		     " 2>&1"))
 
     (define (process-tcov-file)
-      (if (file-exists? "bb.out")a
+      (if (file-exists? "bb.out")
 	  (let ((newfn (string-append "bb.out." (number->string next-bb-file))))
 	    (rename-file "bb.out" newfn)
 	    (set! next-bb-file (+ next-bb-file 1))
