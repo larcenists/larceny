@@ -129,13 +129,13 @@
       "(sboyer-benchmark 3)")
      sboyer
      ())
-    ("Hansen-Clinger 10perm8/mergesort benchmarks"
+    ("Hansen-Clinger Tenperm8/mergesort benchmarks"
      ("permsort")
-     ("(10perm8-benchmark)"
+     ("(Tenperm8-benchmark)"
       "(mergesort-benchmark)"
-      "(10perm8-benchmark)"
+      "(Tenperm8-benchmark)"
       "(mergesort-benchmark)"
-      "(10perm8-benchmark)"
+      "(Tenperm8-benchmark)"
       "(mergesort-benchmark)")
      permsort
      ())
@@ -167,19 +167,22 @@
   '((stopcopy-std
      "Stop-and-copy system with static area"
      "-stopcopy")
-    (stopcopy-nostatic
+    (regional
+     "Regional system"
+     "-regional")
+#;  (stopcopy-nostatic
      "Stop-and-copy system without static area"
      "-stopcopy -nostatic")
     (gen-std
      "Default: generational = nursery+ephemeral+dynamic+static"
      "")
-    (gen-4gen
+#;  (gen-4gen
      "4 generations, nursery, static"
      "-areas 4 -size1 512K -size2 1M -size3 1536K -size4 3M")
-    (np-std
+#;  (np-std
      "Non-predictive standard"
      "-np")
-    (np-4gen
+#;  (np-4gen
      "4 generations, nursery, static, non-predictive"
      "-areas 4 -size1 1M -size2 1M -size3 1M -size4 2M -np")
     ))
@@ -209,7 +212,8 @@
   (define (file-load-command benchmark)
     (apply string-append
 	   (map (lambda (file)
-		  (string-append " (load \"" *progpath* "/" file ".fasl\")"))
+		  ;; (string-append " (load \"" *progpath* "/" file ".fasl\")"))
+		  (string-append " (load \"" *progpath* "/" file ".sch\")"))
 		(bm.files benchmark))))
 
   (define (benchmark-run-command benchmark)
@@ -305,13 +309,13 @@
 		     heap
 		     " -args '"
 		     (bm.text benchmark)
-		     " '"
-		     (param.params parameter)
+		     " ' 1 "
+#;		     (param.params parameter)
 		     " >> " tracefile
 		     " 2>&1"))
 
     (define (process-tcov-file)
-      (if (file-exists? "bb.out")
+      (if (file-exists? "bb.out")a
 	  (let ((newfn (string-append "bb.out." (number->string next-bb-file))))
 	    (rename-file "bb.out" newfn)
 	    (set! next-bb-file (+ next-bb-file 1))
