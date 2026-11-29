@@ -51,3 +51,4 @@ for program in ${TESTS} ; do
 }
 done
 
+${LARCENY} summarize.sps7

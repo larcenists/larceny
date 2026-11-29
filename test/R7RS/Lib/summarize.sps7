@@ -1,0 +1,47 @@
+(import (scheme base)
+	(scheme file)
+	(scheme read)
+	(scheme write)
+	(scheme char))
+
+(define passed 'passed)
+(define failed 'failed:)
+
+(define (count-passed)
+  (count passed))
+
+(define (count-failed)
+  (count failed))
+
+(define (count key)
+  (call-with-input-file
+      "testresults"
+    (lambda (p)
+      (define (loop passed)
+	(let ((x (read-line p)))
+	  (if (and (string? x)
+		   (> (string-length x) 0)
+		   (char-numeric? (string-ref x 0)))
+	      (let* ((q (open-input-string x))
+		     (n (read q))
+		     (sym1 (read q))
+		     (sym2 (read q)))
+		(if (and (number? n)
+			 (eq? sym1 'tests)
+			 (eq? sym2 key))
+		    (loop (+ passed n))
+		    (loop passed)))
+	      (if (eof-object? x)
+		  passed
+		  (loop passed)))))
+      (loop 0))))
+
+(display "\n\n")
+
+(write (count-passed))
+(display " tests passed.\n")
+
+(let ((n (count-failed)))
+  (if (> n 0)
+      (begin (write n)
+	     (display " tests failed.\n"))))
