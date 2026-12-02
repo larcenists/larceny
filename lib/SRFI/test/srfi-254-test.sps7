@@ -1,0 +1,194 @@
+#!r7rs
+
+;; © 2024 Marc Nieper-Wißkirchen.
+
+;; Permission is hereby granted, free of charge, to any person
+;; obtaining a copy of this software and associated documentation
+;; files (the "Software"), to deal in the Software without
+;; restriction, including without limitation the rights to use, copy,
+;; modify, merge, publish, distribute, sublicense, and/or sell copies
+;; of the Software, and to permit persons to whom the Software is
+;; furnished to do so, subject to the following conditions:
+
+;; The above copyright notice and this permission notice (including
+;; the next paragraph) shall be included in all copies or substantial
+;; portions of the Software.
+
+;; THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+;; EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+;; MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+;; NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+;; BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+;; ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+;; CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+;; SOFTWARE.
+
+;; SPDX-FileCopyrightText: 2024 Marc Nieper-Wißkirchen
+;; SPDX-License-Identifier: MIT
+
+(define-library (local tests)
+
+  (export doit)
+
+  (import
+   ;;(rnrs)
+   (scheme base)
+   (scheme write)
+   (except (scheme bytevector) bytevector-copy!)
+   (only (scheme list) every)
+   (only (scheme fixnum) fixnum?)
+   (scheme sort)
+   (srfi 254)
+   (srfi 176)
+   (primitives collect filter)
+   (chibi test))
+
+  (begin
+
+    ;; As implemented in Larceny, ephemeron breaking is expensive,
+    ;; so proving that some object is unreachable is not attempted
+    ;; unless at least 10 major collections have taken place since
+    ;; the last such attempt, and is not attempted even then unless
+    ;; one of the ephemeron operations is called.
+
+    (define (twiddle-thumbs n)
+      (if (> n 0)
+	  (let ((eph (make-ephemeron (list 1 2) 12)))
+	    (do ((i (ephemeron-value eph) (- i 1)))
+		((<= i 0))
+	      (collect)
+	      (make-ephemeron (make-vector 100000 929) 930))
+	    (twiddle-thumbs (- n 1)))))
+	      
+
+    (define (doit1)
+
+      (test-group
+       "the bare minimum"
+
+       (define k1 (vector #f))
+
+       (define e1 (make-ephemeron k1 'foo))
+
+       (test #t (eqv? (ephemeron-ref e1 k1) 'foo))
+       (test #t (eqv? (ephemeron-ref e1 (vector #f) 'bar) 'bar))
+       (test #f (ephemeron-ref e1 (vector #f)))
+
+       (test #t (ephemeron? e1))
+       (test #f (ephemeron-broken? e1))
+       (test k1 (ephemeron-key e1))
+       (test 'foo (ephemeron-value e1))
+
+       (test 'foo (ephemeron-ref e1 k1 99))
+       (test 98 (ephemeron-ref e1 'no 98))
+
+       (current-test-group-reporter))
+      )
+
+    (define gc-technology
+      (let ((gctech (assq 'larceny.gc (version-alist))))
+        (if gctech
+            (cadr gctech)
+            'unknown)))
+
+    (define g (make-guardian))
+
+    (define resurrections '())
+
+    (define (tryit!)
+      (twiddle-thumbs 5)
+      (set! resurrections
+	    (append resurrections
+		    (filter values
+			    (map (lambda (i) (g))
+				 '(1 2 3 4 5 6 7 8 9 10))))))
+
+    (define (clear! v)
+      (vector-set! v 0 #!unspecified)
+      #!unspecified)
+
+#;  (define (lotsa-arguments a b c d e f g h i j k l m . rest)
+      (list-sort < (append (list a b c d e f g h i j k l m) rest)))
+
+    (define (doit2)
+
+      (define vk1 (vector (vector #f)))
+      (define e1 (make-ephemeron (vector-ref vk1 0) 'foo))
+
+      (define vk2 (vector (vector 2 2)))
+      (define vk3 (vector (list 3 3 3)))
+      (define vk4 (vector (lambda (x) x)))
+      (define vk5 (vector (bytevector 17 18 19 20)))
+
+      (define (finish)
+        (collect)
+        (for-each (lambda (n) (make-vector 1000000 n))
+                  '(0 1 2 3 4 5 6 7 8 9))
+        (collect)
+        (test 't9 22 (g))
+        (current-test-group-reporter))
+
+      (test-group
+       "Larceny-specific tests"
+
+       (if (not (eq? gc-technology 'stop-and-copy))
+           (display
+	    "\nThis test works best with a stop-and-copy collector.\n"))
+
+       (test 't1 #f (g))                ; probably passes
+
+       (g (vector-ref vk2 0) 22)
+       (g (vector-ref vk3 0) 333)
+       (g (vector-ref vk4 0) 4444)
+       (g (vector-ref vk5 0) 55555)
+
+       (collect)
+
+       (test 't2 #f (g))                ; probably passes
+
+       (vector-set! vk3 0 #!unspecified)
+
+       (collect)
+
+       (test 't3
+             'foo
+             (let ((k (ephemeron-key e1))
+                   (d (ephemeron-value e1)))
+               (and (not (ephemeron-broken? e1))
+                    (eq? (vector-ref vk1 0) k)
+                    (reference-barrier k)
+                    d)))
+
+       (clear! vk1)
+       (clear! vk2)
+       (clear! vk3)
+       (clear! vk4)
+       (clear! vk5)
+
+       (tryit!)
+       (tryit!)
+
+       (test 't4 #t (ephemeron-broken? e1))
+
+       ;; resurrections should be a subset of (22 333 4444 5555)
+
+       (test 't5
+	     #t
+	     (and (list? resurrections)
+		  (every fixnum? resurrections)))
+
+       (current-test-group-reporter))
+
+       (write resurrections)
+       (newline))
+
+    (define (doit)
+      (doit1)
+      (doit2))
+
+    ))
+
+
+(import (local tests))
+
+(doit)

@@ -71,9 +71,30 @@
   (%ephemeron-broken? x))
 
 ;;; The specification of reference-barrier in SRFI 124 makes no
-;;; sense at all, and the only implementation given is this one.
+;;; sense at all, and the only implementation given is this one:
+;;;
+;;;     (define (reference-barrier key) #t)
+;;;
+;;; I believe the intended purpose of reference-barrier is to
+;;; prevent its argument from becoming unreachable until after
+;;; the reference-barrier procedure returns.  The implementation
+;;; quoted above doesn't accomplish that, because it is trivial
+;;; for an optimizing compiler to replace all calls to that
+;;; implementation of the reference-barrier procedure by the
+;;; constant #t.
+;;;
+;;; So the reference-barrier procedure needs to refer to its
+;;; argument in some way that can't have any side effects,
+;;; but in such a way as to prevent an optimizing compiler
+;;; from recognizing that it has no side effects.
+;;;
+;;; In Larceny, the reference-barrier can accomplish that
+;;; by passing its argument to some side-effect-free primitive
+;;; that Twobit will never know anything about.
 
-(define (reference-barrier key) #t)
+(define (reference-barrier key)
+  (.internal:machine-address key)
+  #!unspecified)
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
