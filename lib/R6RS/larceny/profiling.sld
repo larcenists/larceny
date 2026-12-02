@@ -10,14 +10,11 @@
   (export) ; imported for effect, doesn't export anything
 
   (import (scheme base)
-          (only (scheme process-context)
-                get-environment-variable)
-          (primitives r5rs:load))
+          (primitives r5rs:load current-larceny-root))
 
   (begin
 
-    (define root-path
-      (get-environment-variable "LARCENY_ROOT"))
+    (define root-path (current-larceny-root))
 
     (r5rs:load (string-append root-path "/lib/Debugger/profile.sch"))))
 
