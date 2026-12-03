@@ -466,6 +466,40 @@
                            (errmsg 'msg:rangeerror)
                            n start end count)))
 
+;;; Bit field rotations shouldn't be that hard:
+;;;
+;;;     extract the bit field you're going to rotate
+;;;     extract the high bits that are going to wrap around to low
+;;;     extract the low bits that are going to become the high bits
+;;;     concatenate them to obtain the rotated bit field
+;;;     put that bit field back into the original fixnum
+;;;
+;;; The last two steps can be combined.
+
+(define (fxrotate-bit-field n start end count)
+  (fx:range-check! 'fxrotate-bit-field start)
+  (fx:range-check! 'fxrotate-bit-field end)
+  (fx:range-check! 'fxrotate-bit-field count)
+  (if (fx<=? start end)
+      (let* ((width (fx- end start)))
+        (if (fx=? width 0)
+            n
+            (let* ((count (fxmod count width))
+		   ;; count is how many bits wrap around
+                   (field0 (fxbit-field n start end))
+		   (j (fx- width count))
+		   ;; j is how many bits don't wrap around
+                   (field1 (fxbit-field field0 j width))
+		   ;; field1 is the high bits, of which there are count
+                   (field2 (fxbit-field field0 0 j))
+		   ;; field2 is the low bits, of which there are j
+                   (n (fxcopy-bit-field n start (+ start count) field1))
+		   (n (fxcopy-bit-field n (+ start count) end field2)))
+	      n)))
+      (assertion-violation 'fxrotate-bit-field
+                           (errmsg 'msg:rangeerror)
+                           n start end count)))
+
 (define (fxreverse-bit-field n start end)
   (fx:range-check! 'fxreverse-bit-field start)
   (fx:range-check! 'fxreverse-bit-field end)
