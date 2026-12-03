@@ -60,3 +60,12 @@
 
 (if (or)
     (assertion-violation #f "ticket:647"))
+
+; Regression test for ticket:837
+
+(if (not (= (greatest-fixnum)
+            (fxrotate-bit-field (greatest-fixnum)
+                                0
+                                (- (fixnum-width) 1)
+                                12)))
+    (assertion-violation #f "ticket:837"))

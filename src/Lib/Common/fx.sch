@@ -420,6 +420,13 @@
                            (errmsg 'msg:rangeerror)
                            to start end from)))
 
+;;; This code was copied from section 11.2 (Fixnums) of the
+;;; R6RS Standard Libraries document, but this code is incorrect.
+;;; It works for some inputs, but some of the intermediate values
+;;; lie outside the fixnum range and thus cannot be produced by
+;;; fixnum-specific procedures.
+
+#;
 (define (fxrotate-bit-field n start end count)
   (fx:range-check! 'fxrotate-bit-field start)
   (fx:range-check! 'fxrotate-bit-field end)
@@ -434,6 +441,27 @@
                    (field2 (fxarithmetic-shift-right field0 (fx- width count)))
                    (field (fxior field1 field2)))
               (fxcopy-bit-field n start end field))))
+      (assertion-violation 'fxrotate-bit-field
+                           (errmsg 'msg:rangeerror)
+                           n start end count)))
+
+;;; This code probably works, but can use bignum arithmetic.
+
+(define (fxrotate-bit-field n start end count)
+  (fx:range-check! 'fxrotate-bit-field start)
+  (fx:range-check! 'fxrotate-bit-field end)
+  (fx:range-check! 'fxrotate-bit-field count)
+  (if (fx<=? start end)
+      (let* ((width (fx- end start)))
+        (if (fx=? width 0)
+            n
+            (let* ((count (fxmod count width))
+                   (field0 (fxbit-field n start end))
+                   (field1 (bitwise-arithmetic-shift-left field0 count))
+                   (field2 (bitwise-arithmetic-shift-right field0
+                                                           (fx- width count)))
+                   (field (bitwise-ior field1 field2)))
+              (bitwise-copy-bit-field n start end field))))
       (assertion-violation 'fxrotate-bit-field
                            (errmsg 'msg:rangeerror)
                            n start end count)))
