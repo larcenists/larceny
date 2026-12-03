@@ -446,7 +446,7 @@
                            n start end count)))
 
 ;;; This code probably works, but can use bignum arithmetic.
-
+#;
 (define (fxrotate-bit-field n start end count)
   (fx:range-check! 'fxrotate-bit-field start)
   (fx:range-check! 'fxrotate-bit-field end)
