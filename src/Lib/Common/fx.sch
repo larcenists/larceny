@@ -485,17 +485,17 @@
         (if (fx=? width 0)
             n
             (let* ((count (fxmod count width))
-		   ;; count is how many bits wrap around
+                   ;; count is how many bits wrap around
                    (field0 (fxbit-field n start end))
-		   (j (fx- width count))
-		   ;; j is how many bits don't wrap around
+                   (j (fx- width count))
+                   ;; j is how many bits don't wrap around
                    (field1 (fxbit-field field0 j width))
-		   ;; field1 is the high bits, of which there are count
+                   ;; field1 is the high bits, of which there are count
                    (field2 (fxbit-field field0 0 j))
-		   ;; field2 is the low bits, of which there are j
+                   ;; field2 is the low bits, of which there are j
                    (n (fxcopy-bit-field n start (+ start count) field1))
-		   (n (fxcopy-bit-field n (+ start count) end field2)))
-	      n)))
+                   (n (fxcopy-bit-field n (+ start count) end field2)))
+              n)))
       (assertion-violation 'fxrotate-bit-field
                            (errmsg 'msg:rangeerror)
                            n start end count)))
