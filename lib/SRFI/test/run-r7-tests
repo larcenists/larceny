@@ -94,6 +94,8 @@ echo srfi-166-test; ${LARCENY} --r7rs --program srfi-166-test.sps7; echo
 echo srfi-176-test; ${LARCENY} --r7rs --program srfi-176-test.sps7; echo
 echo srfi-229-test; ${LARCENY} --r7rs --program srfi-229-test.sps7; echo
 echo srfi-254-test; ${LARCENY} --r7rs -stopcopy srfi-254-test.sps7; echo
+echo srfi-254tc-test; ${LARCENY} --r7 -stopcopy srfi-254tc-test.sps7; echo
 echo srfi-254tc-test; ${LARCENY} --r7 --program srfi-254tc-test.sps7; echo
+echo srfi-254tc-test; ${LARCENY} --r7 -regional srfi-254tc-test.sps7; echo
 
 echo srfi-78-test; ${LARCENY} --r7rs --program srfi-78-test.sps7; echo
