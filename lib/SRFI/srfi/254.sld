@@ -36,13 +36,10 @@
     ephemeron-value
     ephemeron-broken?
     ephemeron-ref
+
     make-guardian
     guardian?
 
-    $make-guardian
-    make-wrapper-procedure
-    show-guardian
-#|
     current-hash
     make-transport-cell-guardian
     transport-cell-guardian?
@@ -50,28 +47,27 @@
     transport-cell-key
     transport-cell-value
     transport-cell-broken?
-|#
+
 )
-#;(import
-
-    (rename (chezscheme)
-            (make-guardian $make-guardian)
-            (guardian? $guardian?)))
-
-#;(import (only $system $immediate?))
 
   (import (scheme base)
-	  (scheme case-lambda)
-	  (srfi 124)
-	  (primitives
-	   assert
-	   .internal:machine-address
-	   procedure-ref
-	   filter
-	   current-second
-	   vector-like?
-	   bytevector-like?
-	   )
+          (scheme case-lambda)
+          (only (scheme fixnum) fxbit-field-rotate fx-width fx-)
+          (only (scheme list) filter remove)
+          (srfi 124) ; ephemerons
+          (srfi 229) ; tagged procedures
+
+          ;; SRFI 254 is, by nature, highly implementation-dependent.
+
+          (primitives
+           assert
+           .internal:machine-address
+           filter
+           current-second
+           procedure-ref
+           vector-like?
+           bytevector-like?
+           )
 )
 
   (include "254.body.scm"))

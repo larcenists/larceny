@@ -10,6 +10,7 @@
           (rnrs hashtables)
           (primitives sro
 		      major-gc-counter
+		      current-second
 		      .internal:machine-address key))
 
   (include "124.body.scm"))

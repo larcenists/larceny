@@ -92,9 +92,18 @@
 ;;; by passing its argument to some side-effect-free primitive
 ;;; that Twobit will never know anything about.
 
-(define (reference-barrier key)
-  (.internal:machine-address key)
-  #!unspecified)
+;;; This procedure does nothing, but should be complicated
+;;; enough to keep the Twobit compiler from figuring that out.
+
+(define (keep-live x)
+  (if (= (.internal:machine-address x)
+	 (current-second))
+      (keep-live (- (current-second) 1e6))
+      #!unspecified))
+
+(define reference-barrier
+  (lambda (obj)
+    (keep-live obj)))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;

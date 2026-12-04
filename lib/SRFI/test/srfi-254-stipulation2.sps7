@@ -1,0 +1,98 @@
+#!larceny
+
+;;; SRFI 254 says the following:
+;;;
+;;;     This SRFI further stipulates that locations and sequences of
+;;;     locations can be kept alive in the course of a computation.
+;;;
+;;;     Finally, it stipulates that objects may be moved in the
+;;;     course of a computation with the following restrictions:
+;;; 
+;;;         1. If an object obj1 is moved, every object obj2 such
+;;;            that eq? returns #t when applied to obj1 and obj2 is
+;;;            moved as well.
+;;;
+;;;         2. If an object obj1 denotes a location holding an
+;;;            object obj2 that is moved, the object obj1 is moved
+;;;            as well.
+;;;
+;;; To my knowledge, none of the generational garbage collectors
+;;; that are currently being used by implementations of Scheme
+;;; are able to guarantee that second stipulation will hold.
+;;;
+;;; The follow R7RS top-level program illustrates that failure
+;;; in Larceny.  It should not be terribly hard to port this
+;;; demonstration to show the same kind of failure in other
+;;; implementations of Scheme.
+
+(import (scheme base)
+        (scheme write)
+        (scheme process-context)
+        (primitives collect
+                    .internal:machine-address))
+
+(if (not (memq 'generational (features)))
+    ;; The (collect 0 'promote) command is a very low-level command
+    ;; that works only with Larceny's conventional younger-first
+    ;; generational collector.
+    (begin (display gc-technology-message)
+           (exit)))
+
+(define gc-technology-message
+  "\nThis Larceny-specific program works only with Larceny's
+conventional younger-first garbage collector.
+Please try again, using that generational collector.\n")
+
+(define stipulation-2-failure-message
+  "\nVector v did not move when its element 0 moved, which reveals
+   a failure of SRFI 254's second numbered stipulation.\n")
+
+(let* ((v (make-vector 1 0))
+       (original-address-of-v (.internal:machine-address v)))
+
+  ;; force the generational garbage collector to move v
+  ;; into an older generation
+
+  (collect 0 'promote)
+
+  (let* ((second-address-of-v (.internal:machine-address v))
+         (x (list 'some-object))
+         (original-address-of-x (.internal:machine-address x)))
+
+    ;; store x in element 0 of v
+
+    (vector-set! v 0 x)
+
+    (let ((second-address-of-x (.internal:machine-address x)))
+
+      ;; force the generational garbage collector to move x
+
+      (collect 0 'promote)
+
+      (let* ((last-address-of-v (.internal:machine-address v))
+             (last-address-of-x (.internal:machine-address x)))
+
+        (display "Original address of v: ")
+        (write original-address-of-v)
+        (newline)
+        (display "Second address of v:   ")
+        (write second-address-of-v)
+        (newline)
+        (display "Original address of x: ")
+        (write original-address-of-x)
+        (newline)
+        (display "Second address of x:   ")
+        (write second-address-of-x)
+        (newline)
+        (display "Last address of x:     ")
+        (write last-address-of-x)
+        (newline)
+        (display "Last address of v:     ")
+        (write last-address-of-v)
+        (newline)
+
+        (if (and (not (= second-address-of-x
+                         last-address-of-x))
+                 (= second-address-of-v
+                    last-address-of-v))
+            (display stipulation-2-failure-message))))))

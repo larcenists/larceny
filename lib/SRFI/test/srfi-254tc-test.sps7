@@ -1,0 +1,154 @@
+#!r7rs
+
+(import
+ (scheme base)
+ (scheme write)
+ (except (scheme bytevector) bytevector-copy!)
+ (only (scheme list) every filter)
+ (only (scheme fixnum) fixnum?)
+ (only (scheme process-context) exit)
+ (srfi 254)
+ (primitives collect)
+ (chibi test))
+
+(define (using-this-collector? tech)
+  (if (memq tech (features))
+      #t
+      #f))
+
+(define (using-stop-and-copy-collector?)
+  (using-this-collector? 'stop-and-copy))
+
+(define (using-generational-collector?)
+  (using-this-collector? 'generational))
+
+(define (using-regional-collector?)
+  (using-this-collector? 'regional))
+
+(test-group
+ "basic test of SRFI 254 transport-cell-guardian"
+
+ (define g (make-transport-cell-guardian))
+
+ (define k1 (vector 1 2 3))
+ (define k2 (list 2 3 4 5))
+ (define k3 (bytevector 3 4 5 6))
+ (define k4 (list k1 k2 k3))
+
+ (define cells-found-so-far 0)
+
+ (define (maybe-test-transport-cell)
+   ;; (assert (transport-cell-guardian? g))
+   (let ((maybe-tc (g)))
+     (if (not maybe-tc)
+         #t
+         (cond ((not (transport-cell? maybe-tc))
+                #f)
+               ((transport-cell-broken? maybe-tc)
+                #t)
+               (else
+;;;                (display "\nGot a transport cell!\n    ")
+;;;                (write (list (transport-cell-key maybe-tc)
+;;;                             (transport-cell-value maybe-tc)))
+;;;                (newline)
+                (set! cells-found-so-far (+ 1 cells-found-so-far))
+                (let ((k (transport-cell-key maybe-tc))
+                      (v (transport-cell-value maybe-tc)))
+                  ;; put it back
+                   (g k v)
+                  (or (and (eq? k k1) (eqv? v 111))
+                      (and (eq? k k2) (eqv? v 222))
+                      (and (eq? k k3) (eqv? v 333))
+                      (and (eq? k k4) (eqv? v 444))
+                      (begin (display "Failed: ")
+                             (write maybe-tc)
+                             (newline)
+                             #f))))))))
+
+ (g k1 111)
+ (g k2 222)
+ (g k3 333)
+ (g k4 444)
+
+ (test 't #t (transport-cell-guardian? g))
+
+ (test 't #t (fixnum? (current-hash g)))
+ (test 't #t (fixnum? (current-hash k2)))
+ (test 't #t (fixnum? (current-hash k3)))
+ 
+ ;; Let's move the keys.  (This is of course unreliable.)
+
+ (collect)      ; performs some kind of garbage collection
+
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+
+ (test 4 cells-found-so-far)
+
+ ;; If we're using the generational collector,
+ ;; let's collect the next generation.
+ ;;
+ ;; FIXME:  Calling (collect 1) will crash
+ ;; the regional collector, because there is
+ ;; no generation 1 in the regional collector.
+ ;;
+ ;; So the regional collector will probably
+ ;; fail the next test.
+
+ (if (using-generational-collector?)
+     (collect 1 'collect))
+
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ (test #t (maybe-test-transport-cell))
+ 
+ (test 8 cells-found-so-far)
+
+ ;; We're still holding onto the keys, so none of the
+ ;; transport cells have broken yet.
+ ;; Let's try to make some of those keys unreachable.
+
+ (set! k1 #!unspecified)
+ (set! k2 #!unspecified)
+ (set! k3 #!unspecified)
+ (set! k4 #!unspecified)
+
+ ;; Let's try to force a full collection.
+
+ (cond ((using-generational-collector?)
+        (collect 2))
+       ((using-stop-and-copy-collector?)
+        (collect)))
+
+ ;; But that probably wasn't enough to prove the four keys
+ ;; are no longer reachable, so the next test will probably
+ ;; fail regardless of the collector we're using.
+
+ (test 12 cells-found-so-far)
+
+ (current-test-group-reporter)
+ )
+
+(if (or (using-stop-and-copy-collector?)
+        (using-generational-collector?))
+    (display
+     (string-append
+      "With the stop-and-copy or generational collectors,\n"
+      "one failure is normal.\n")))
+
+(if (using-regional-collector?)
+    (display "With the regional collector, two failures are normal.\n"))
+
+
+
