@@ -95,7 +95,7 @@
  (only (scheme list) every filter)
  (only (scheme fixnum) fixnum?)
  (only (scheme process-context) exit)
- (srfi 254)
+ (srfi not254)
  (primitives collect)
  (chibi test))
 
