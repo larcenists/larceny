@@ -65,6 +65,7 @@
 ;;;     (srfi 13)                       ; strings
 ;;;     (srfi 14)                       ; character sets
 ;;;     (srfi 38)                       ; data with shared structure
+;;;     (srfi 67)                       ; compare procedures
 ;;;     (srfi 69)                       ; basic hash tables
 ;;;     (srfi 101)                      ; random access lists
 ;;;     (srfi 113)                      ; sets
@@ -100,13 +101,13 @@
   (import (rename
            (only (rnrs hashtables)
                  equal-hash
-		 string-hash
-		 string-ci-hash
-		 symbol-hash)
-	   (equal-hash rnrs:equal-hash)
-	   (string-hash rnrs:string-hash)
-	   (string-ci-hash rnrs:string-ci-hash)
-	   (symbol-hash rnrs:symbol-hash))))
+                 string-hash
+                 string-ci-hash
+                 symbol-hash)
+           (equal-hash rnrs:equal-hash)
+           (string-hash rnrs:string-hash)
+           (string-ci-hash rnrs:string-ci-hash)
+           (symbol-hash rnrs:symbol-hash))))
  (else))
 
 (cond-expand
@@ -150,30 +151,156 @@
   (import (rename
            (only (scheme hash-table)
                  hash
-		 string-hash
-		 string-ci-hash
-		 hash-by-identity)
-	   (hash             hash-table:hash)
-	   (string-hash      hash-table:string-hash)
-	   (string-ci-hash   hash-table:string-ci-hash)
-	   (hash-by-identity hash-table:hash-by-identity))))
+                 string-hash
+                 string-ci-hash
+                 hash-by-identity)
+           (hash             hash-table:hash)
+           (string-hash      hash-table:string-hash)
+           (string-ci-hash   hash-table:string-ci-hash)
+           (hash-by-identity hash-table:hash-by-identity))))
  (else))
 
 (cond-expand
  ((library (srfi 13 strings))
   (import (rename
            (only (srfi 13 strings)
-		 string-hash
-		 string-hash-ci)
-	   (string-hash      srfi-13:string-hash)
-	   (string-hash-ci   srfi-13:string-hash-ci))))
+                 string-hash
+                 string-hash-ci)
+           (string-hash      srfi-13:string-hash)
+           (string-hash-ci   srfi-13:string-hash-ci))))
  ((library (srfi 13))
   (import (rename
            (only (srfi 13)
-		 string-hash
-		 string-hash-ci)
-	   (string-hash      srfi-13:string-hash)
-	   (string-hash-ci   srfi-13:string-hash-ci))))
+                 string-hash
+                 string-hash-ci)
+           (string-hash      srfi-13:string-hash)
+           (string-hash-ci   srfi-13:string-hash-ci))))
+ (else))
+
+(cond-expand
+ ((library (srfi 69 basic-hash-tables))
+  (import (rename
+           (only (srfi 69 basic-hash-tables)
+                 hash
+                 string-hash
+                 string-ci-hash
+                 hash-by-identity)
+           (hash             srfi-69:hash)
+           (string-hash      srfi-69:string-hash)
+           (string-ci-hash   srfi-69:string-ci-hash)
+           (hash-by-identity srfi-69:hash-by-identity))))
+ ((library (srfi 69))
+  (import (rename
+           (only (srfi 69)
+                 hash
+                 string-hash
+                 string-ci-hash
+                 hash-by-identity)
+           (hash             srfi-69:hash)
+           (string-hash      srfi-69:string-hash)
+           (string-ci-hash   srfi-69:string-ci-hash)
+           (hash-by-identity srfi-69:hash-by-identity))))
+ (else))
+
+;;; SRFI 114 is in withdrawn status, superseded by SRFI 128.
+;;;
+;;; SRFI 114 explicitly states that its comparator objects
+;;; are not applicable to circular structure or to NaNs or
+;;; objects containing them.
+;;;
+;;; SRFI 114 also says it is the programmer's responsibility
+;;; to ensure that all four procedures encapsulated by a
+;;; comparator provide the same result whenever they are
+;;; applied to the same object(s) (in the sense of eqv?),
+;;; unless the object(s) have been mutated since the last
+;;; invocation. In particular, they must not depend in any
+;;; way on memory addresses in implementations where the
+;;; garbage collector can move objects in memory.
+;;;
+;;; Since it is the programmer's responsibility, programmers
+;;; who use implementations of SRFI 114 will want to know
+;;; whether the comparators that it provides satisfy those
+;;; constraints.  Those constraints allow the hash functions
+;;; packaged within its comparators to be fragile with respect
+;;; to mutation, so this program won't test that, but SRFI 114
+;;; insists that hash functions must be stable with respect to
+;;; garbage collection, so it's fair to test that.
+;;;
+;;; Furthermore, SRFI 114 insists that its
+;;;
+;;;     eq-comparator
+;;;     eqv-comparator
+;;;     equal-comparator
+;;;
+;;; comparators accept circular structure and NaNs, so it's
+;;; fair to test whether the hash functions provided within
+;;; those comparators actually satisfy that part of the
+;;; SRFI 114 specification.
+;;;
+;;; Because SRFI 114 has been withdrawn, we'll test only
+;;; the hash functions that are most likely to be affected
+;;; by garbage collection, plus the three hash functions
+;;; that are required to deal with circular objects.
+
+(cond-expand
+ ((library (srfi 114 comparators))
+  (import (rename
+           (only (srfi 114 comparators)
+                 comparator-hash-function
+
+                 string-comparator
+                 string-ci-comparator
+                 pair-comparator
+                 list-comparator
+                 vector-comparator
+                 bytevector-comparator
+                 default-comparator
+
+                 eq-comparator
+                 eqv-comparator
+                 equal-comparator)
+
+           (comparator-hash-function srfi-114:comparator-hash-function)
+           (string-comparator        srfi-114:string-comparator)
+           (string-ci-comparator     srfi-114:string-ci-comparator)
+           (pair-comparator          srfi-114:pair-comparator)
+           (list-comparator          srfi-114:list-comparator)
+           (vector-comparator        srfi-114:vector-comparator)
+           (bytevector-comparator    srfi-114:bytevector-comparator)
+           (default-comparator       srfi-114:default-comparator)
+
+           (eq-comparator    srfi-114:eq-comparator)
+           (eqv-comparator   srfi-114:eqv-comparator)
+           (equal-comparator srfi-114:equal-comparator))))
+ ((library (srfi 114))
+  (import (rename
+           (only (srfi 114)
+                 comparator-hash-function
+
+                 string-comparator
+                 string-ci-comparator
+                 pair-comparator
+                 list-comparator
+                 vector-comparator
+                 bytevector-comparator
+                 default-comparator
+
+                 eq-comparator
+                 eqv-comparator
+                 equal-comparator)
+
+           (comparator-hash-function srfi-114:comparator-hash-function)
+           (string-comparator        srfi-114:string-comparator)
+           (string-ci-comparator     srfi-114:string-ci-comparator)
+           (pair-comparator          srfi-114:pair-comparator)
+           (list-comparator          srfi-114:list-comparator)
+           (vector-comparator        srfi-114:vector-comparator)
+           (bytevector-comparator    srfi-114:bytevector-comparator)
+           (default-comparator       srfi-114:default-comparator)
+
+           (eq-comparator    srfi-114:eq-comparator)
+           (eqv-comparator   srfi-114:eqv-comparator)
+           (equal-comparator srfi-114:equal-comparator))))
  (else))
 
 ;;; Conditional definitions.
@@ -281,6 +408,52 @@
 
     (define (srfi-13-supported?) #f))))
 
+(cond-expand
+ ((or (library (srfi 69 basic-hash-tables))
+      (library (srfi 69)))
+  (begin (define (srfi-69-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (srfi-69:hash x)
+      (unsupported 'srfi-69:hash))
+    (define (srfi-69:string-hash x)
+      (unsupported 'srfi-69:string-hash))
+    (define (srfi-69:char-ci-hash x)
+      (unsupported 'srfi-69:string-ci-hash))
+    (define (srfi-69:hash-by-identity x)
+      (unsupported 'srfi-69:hash-by-identity))
+
+    (define (srfi-69-supported?) #f))))
+
+;;; The old version of sagittarius I'm using has a bug
+;;; in its implementation of (srfi 114 comparators),
+;;; calling the mod procedure with just one argument.
+;;; It can import the library, but can't use it.
+
+(cond-expand
+ ((and (or (library (srfi 114 comparators))
+           (library (srfi 114)))
+       (not sagittarius))
+  (begin (define (srfi-114-supported?) #t)))
+ (else
+  (begin
+    (define (srfi-114:comparator-hash-function x)
+      (unsupported 'srfi-114:comparator-hash-function))
+    (define srfi-114:string-comparator #f)
+    (define srfi-114:string-ci-comparator #f)
+    (define srfi-114:pair-comparator #f)
+    (define srfi-114:list-comparator #f)
+    (define srfi-114:vector-comparator #f)
+    (define srfi-114:bytevector-comparator #f)
+    (define srfi-114:default-comparator #f)
+
+    (define srfi-114:eq-comparator #f)
+    (define srfi-114:eqv-comparator #f)
+    (define srfi-114:equal-comparator #f)
+
+    (define (srfi-114-supported?) #f))))
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (cond-expand
@@ -294,20 +467,30 @@
   (begin (define (robust?) #t)))
  ((or gauche gosh)
   (begin (define (robust?)
-	   (if (member library-being-tested
-		       '())
-	       #t
-	       #f))))
+           (if (member library-being-tested
+                       '())
+               #t
+               #f))))
  ((or sagittarius)
   (begin (define (robust?)
-	   (if (member library-being-tested
-		       '((rnrs hashtables)
-			 ;;(scheme comparator)
-			 (scheme hash-table)))
-	       #t
-	       #f))))
+           (if (member library-being-tested
+                       '((rnrs hashtables)
+                         ;;(scheme comparator)
+                         (scheme hash-table)
+                         (srfi 69 basic-hash-tables)))
+               #t
+               #f))))
  (else
   (begin (define (robust?) #t))))
+
+;;; When a SRFI has explicitly declared that the hash functions
+;;; it supplies may be fragile, we won't test that.
+
+(define (testing-fragility?)
+  (if (member library-being-tested
+              '((srfi 114 comparators)))
+      #f
+      #t))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
@@ -328,15 +511,17 @@
        (<= 0 x)))
 
 (define (stability name h0 h1)
-  (cond ((or (not (legit? h0))
+  (cond ((not (testing-fragility?))
+         'do-nothing)
+        ((or (not (legit? h0))
              (not (legit? h1)))
          (display "Illegitimate hash values: ")
-	 (write name)
-	 (display " ")
-	 (write h0)
-	 (display " ")
-	 (write h1)
-	 (newline))
+         (write name)
+         (display " ")
+         (write h0)
+         (display " ")
+         (write h1)
+         (newline))
         ((= h0 h1)
          (display "Stable: ")
          (write name)
@@ -360,11 +545,11 @@
 (define (circularity-test name hf x)
   (if (robust?)
       (begin
-	(display "Testing circularity...\n")
-	(if (not (legit? (hf x)))
-	    (begin (display "Circularity test failed: ")
-		   (write name)
-		   (newline))))
+        (display "Testing circularity...\n")
+        (if (not (legit? (hf x)))
+            (begin (display "Circularity test failed: ")
+                   (write name)
+                   (newline))))
       (display "Omitting circularity tests.\n")))
 
 (define (test-string-hash name hf)
@@ -373,7 +558,7 @@
          (ignored (begin (string-set! s 0 #\d)
                          (string-set! s 1 #\e)
                          (string-set! s 2 #\f)
-			 #f))
+                         #f))
          (h1 (hf s)))
     (stability name h0 h1)
     (gc-test name hf s h1)))
@@ -383,7 +568,7 @@
          (h0 (hf x))
          (ignored (begin (set-car! x '#(1 2 3))
                          (set-cdr! x '(d e f))
-			 #f))
+                         #f))
          (h1 (hf x)))
     (stability name h0 h1)
     (gc-test name hf x h1)
@@ -395,7 +580,7 @@
          (h0 (hf x))
          (ignored (begin (vector-set! x 0 '#(1 2 3))
                          (vector-set! x 1 '(d e f))
-			 #f))
+                         #f))
          (h1 (hf x)))
     (stability name h0 h1)
     (gc-test name hf x h1)
@@ -409,7 +594,7 @@
          (ignored (begin (bytevector-u8-set! x 0 100)
                          (bytevector-u8-set! x 1 101)
                          (bytevector-u8-set! x 2 102)
-			 #f))
+                         #f))
          (h1 (hf x)))
     (stability name h0 h1)
     (gc-test name hf x h1)))
@@ -495,6 +680,73 @@
   (test-string-hash    'string-hash    srfi-13:string-hash)
   (test-string-hash    'string-ci-hash srfi-13:string-hash-ci))
 
+(define (run-srfi-69-tests)
+  (set! library-being-tested '(srfi 69 basic-hash-tables))
+
+  (herald)
+
+  (test-string-hash     'hash hash-table:hash)
+  (test-pair-hash       'hash hash-table:hash)
+  (test-vector-hash     'hash hash-table:hash)
+  (test-bytevector-hash 'hash hash-table:hash)
+
+  (test-string-hash    'string-hash    hash-table:string-hash)
+  (test-string-hash    'string-ci-hash hash-table:string-ci-hash)
+
+  (test-string-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-pair-hash       'hash-by-identity hash-table:hash-by-identity)
+  (test-vector-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-bytevector-hash 'hash-by-identity hash-table:hash-by-identity))
+
+(define (run-srfi-114-tests)
+
+  (define (fetch-hash c)
+    (srfi-114:comparator-hash-function c))
+
+  (set! library-being-tested '(srfi 114 comparators))
+
+  (herald)
+
+  (let ((string-hash     (fetch-hash srfi-114:string-comparator))
+        (string-ci-hash  (fetch-hash srfi-114:string-ci-comparator))
+        (pair-hash       (fetch-hash srfi-114:pair-comparator))
+        (list-hash       (fetch-hash srfi-114:list-comparator))
+        (vector-hash     (fetch-hash srfi-114:vector-comparator))
+        (bytevector-hash (fetch-hash srfi-114:bytevector-comparator))
+        (default-hash    (fetch-hash srfi-114:default-comparator))
+
+        (eq-hash         (fetch-hash srfi-114:eq-comparator))
+        (eqv-hash        (fetch-hash srfi-114:eqv-comparator))
+        (equal-hash      (fetch-hash srfi-114:equal-comparator)))
+
+    (test-string-hash     'string-hash     string-hash)
+    (test-string-hash     'string-ci-hash  string-ci-hash)
+    (test-pair-hash       'pair-hash       pair-hash)
+    (test-vector-hash     'vector-hash     vector-hash)
+    (test-bytevector-hash 'bytevector-hash bytevector-hash)
+
+    (test-string-hash     'default-hash  default-hash)
+    (test-pair-hash       'default-hash  default-hash)
+    (test-vector-hash     'default-hash  default-hash)
+    (test-bytevector-hash 'default-hash  default-hash)
+
+    (test-string-hash     'eq-hash       eq-hash)
+    (test-pair-hash       'eq-hash       eq-hash)
+    (test-vector-hash     'eq-hash       eq-hash)
+    (test-bytevector-hash 'eq-hash       eq-hash)
+
+    (test-string-hash     'eqv-hash      eqv-hash)
+    (test-pair-hash       'eqv-hash      eqv-hash)
+    (test-vector-hash     'eqv-hash      eqv-hash)
+    (test-bytevector-hash 'eqv-hash      eq-hash)
+
+    (test-string-hash     'equal-hash    equal-hash)
+    (test-pair-hash       'equal-hash    equal-hash)
+    (test-vector-hash     'equal-hash    equal-hash)
+    (test-bytevector-hash 'equal-hash    eq-hash)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 (if (rnrs-hashtables-supported?)
     (run-rnrs-hashtables-tests))
 
@@ -506,3 +758,9 @@
 
 (if (srfi-13-supported?)
     (run-srfi-13-tests))
+
+(if (srfi-69-supported?)
+    (run-srfi-69-tests))
+
+(if (srfi-114-supported?)
+    (run-srfi-114-tests))
