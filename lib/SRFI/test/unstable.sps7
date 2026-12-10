@@ -1,0 +1,508 @@
+;;; #!r7rs
+
+;;; On Linux:
+;;;
+;;; The following systems are able to run this program:
+;;;     larceny
+;;;     chicken (must use csc to obtain executable)
+;;;     gosh
+;;;     sagittarius
+;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; The following systems are unable to run this program:
+;;;
+;;; Chibi Scheme doesn't like the #!r7rs flag, so I took it down.
+;;; Chibi Scheme also can't find the (scheme comparator) library,
+;;;     or else that library doesn't export make-eq-comparator.
+;;; Chibi Scheme 0.12.0 appears to have an unreliable cond-expand.
+;;;
+;;; Cyclone doesn't support (scheme comparator).
+;;; Cyclone's cond-expand appears to be unreliable.
+;;;
+;;; Foment doesn't support (scheme comparator).
+;;; Foment's cond-expand appears to be unreliable.
+;;;
+;;; Kawa doesn't support (scheme comparator).
+;;; Kawa doesn't appear to understand R7RS rename.
+;;;
+;;; Racket doesn't support (scheme comparator).
+;;; Racket doesn't appear to understand R7RS rename.
+;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;;; This R7RS program tests the stability of hash functions
+;;; exported or relied upon by standard Scheme libraries.
+;;;
+;;; Those libraries might include
+;;;
+;;;     (rnrs hashtables)
+;;;                 equal-hash
+;;;                 string-hash
+;;;                 string-ci-hash
+;;;                 symbol-hash
+;;;     (scheme charset)                ; (srfi 14)
+;;;                 char-set-hash
+;;;     (scheme comparator)             ; (srfi 128)
+;;;                 make-comparator
+;;;                 make-default-comparator
+;;;                 make-pair-comparator
+;;;                 make-list-comparator
+;;;                 make-vector-comparator
+;;;                 make-eq-comparator
+;;;                 make-eqv-comparator
+;;;                 make-equal-comparator
+;;;                 boolean-hash
+;;;                 char-hash
+;;;                 char-ci-hash
+;;;                 string-hash
+;;;                 string-ci-hash
+;;;                 symbol-hash
+;;;                 number-hash
+;;;                 default-hash
+;;;                 comparator-hash
+;;;     (scheme hash-table)             ; (srfi 125)
+;;;     (srfi 13)                       ; strings
+;;;     (srfi 14)                       ; character sets
+;;;     (srfi 38)                       ; data with shared structure
+;;;     (srfi 69)                       ; basic hash tables
+;;;     (srfi 101)                      ; random access lists
+;;;     (srfi 113)                      ; sets
+;;;     (srfi 114)                      ; comparators
+;;;     (srfi 123)                      ; generic accessor/modifier ops
+;;;     (srfi 124)                      ; ephemerons
+;;;     (srfi 125)                      ; hash tables
+;;;     (srfi 126)                      ; R6RS-based hash tables
+;;;     (srfi 128)                      ; comparator
+
+(import (scheme base)
+        (scheme write))
+
+;;; R7RS (small) says imports must precede definitions.
+;;; Larceny and several other systems relax that requirement,
+;;; but this program tries to be portable so the conditional
+;;; imports precede the conditional definitions.
+;;; (Keeping those in sync is a pain, which is why some systems
+;;; don't enforce the requirement.)
+
+;;; Conditional imports.
+
+(cond-expand
+ ((library (scheme fixnum))
+  (import (only (scheme fixnum) fixnum?)))
+ ((or chicken)
+  ;; Chicken pre-defines fixnum?
+  )
+ (else))
+
+(cond-expand
+ ((or (library (rnrs hashtables)))
+  (import (rename
+           (only (rnrs hashtables)
+                 equal-hash
+		 string-hash
+		 string-ci-hash
+		 symbol-hash)
+	   (equal-hash rnrs:equal-hash)
+	   (string-hash rnrs:string-hash)
+	   (string-ci-hash rnrs:string-ci-hash)
+	   (symbol-hash rnrs:symbol-hash))))
+ (else))
+
+(cond-expand
+ ((and (library (scheme comparator))
+       (not chibi))
+  (import (rename
+           (only (scheme comparator)
+                 comparator-hash-function                
+                 make-comparator
+                 make-default-comparator
+                 make-pair-comparator
+                 make-list-comparator
+                 make-vector-comparator
+                 make-eq-comparator
+                 make-eqv-comparator
+                 make-equal-comparator
+                 boolean-hash
+                 char-hash
+                 char-ci-hash
+                 string-hash
+                 string-ci-hash
+                 symbol-hash
+                 number-hash
+                 default-hash
+                 comparator-hash)
+           (boolean-hash    comparator:boolean-hash)
+           (char-hash       comparator:char-hash)
+           (char-ci-hash    comparator:char-ci-hash)
+           (string-hash     comparator:string-hash)
+           (string-ci-hash  comparator:string-ci-hash)
+           (number-hash     comparator:number-hash)
+           (default-hash    comparator:default-hash)
+           (comparator-hash comparator:comparator-hash))))
+ (else))
+
+;;; All of the hash functions exported by SRFI 125 are deprecated,
+;;; but may still be in widespread use.
+
+(cond-expand
+ ((or (library (scheme hash-table)))
+  (import (rename
+           (only (scheme hash-table)
+                 hash
+		 string-hash
+		 string-ci-hash
+		 hash-by-identity)
+	   (hash             hash-table:hash)
+	   (string-hash      hash-table:string-hash)
+	   (string-ci-hash   hash-table:string-ci-hash)
+	   (hash-by-identity hash-table:hash-by-identity))))
+ (else))
+
+(cond-expand
+ ((library (srfi 13 strings))
+  (import (rename
+           (only (srfi 13 strings)
+		 string-hash
+		 string-hash-ci)
+	   (string-hash      srfi-13:string-hash)
+	   (string-hash-ci   srfi-13:string-hash-ci))))
+ ((library (srfi 13))
+  (import (rename
+           (only (srfi 13)
+		 string-hash
+		 string-hash-ci)
+	   (string-hash      srfi-13:string-hash)
+	   (string-hash-ci   srfi-13:string-hash-ci))))
+ (else))
+
+;;; Conditional definitions.
+
+(cond-expand
+ ((library (scheme fixnum))
+  (begin))
+ ((or chicken)
+  ;; Chicken pre-defines fixnum?
+  )
+ (else
+  (define (fixnum? x)
+    (and (number? x)
+         (integer? x)
+         (exact? x)))))
+
+(cond-expand
+ ((or (library (rnrs hashtables)))
+  (begin (define (rnrs-hashtables-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (rnrs:equal-hash x)
+      (unsupported 'rnrs:equal-hash))
+    (define (rnrs:string-hash x)
+      (unsupported 'rnrs:string-hash))
+    (define (rnrs:char-ci-hash x)
+      (unsupported 'rnrs:string-ci-hash))
+    (define (rnrs:symbol-hash x)
+      (unsupported 'rnrs:symbol-hash))
+
+    (define (rnrs-hashtables-supported?) #f))))
+
+(cond-expand
+ ((and (library (scheme comparator))
+       (not chibi))
+  (begin (define comparator:eq-hash
+           (comparator-hash-function (make-eq-comparator)))
+         (define comparator:eqv-hash
+           (comparator-hash-function (make-eqv-comparator)))
+         (define comparator:equal-hash
+           (comparator-hash-function (make-equal-comparator)))
+
+         (define (scheme-comparator-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (comparator:boolean-hash x)
+      (unsupported 'comparator:boolean-hash))
+    (define (comparator:char-hash x)
+      (unsupported 'comparator:char-hash))
+    (define (comparator:char-ci-hash x)
+      (unsupported 'comparator:char-ci-hash))
+    (define (comparator:string-hash x)
+      (unsupported 'comparator:string-hash))
+    (define (comparator:string-ci-hash x)
+      (unsupported 'comparator:string-ci-hash))
+    (define (comparator:number-hash x)
+      (unsupported 'comparator:number-hash))
+    (define (comparator:default-hash x)
+      (unsupported 'comparator:default-hash))
+    (define (comparator:comparator-hash)
+      (unsupported 'comparator:comparator-hash))
+
+    (define (comparator:eq-hash x)
+      (unsupported 'comparator:eq-hash))
+    (define (comparator:eqv-hash x)
+      (unsupported 'comparator:eqv-hash))
+    (define (comparator:equal-hash x)
+      (unsupported 'comparator:equal-hash))
+
+    (define (scheme-comparator-supported?) #f))))
+
+;;; All of the hash functions exported by SRFI 125 are deprecated,
+;;; but may still be in widespread use.
+
+(cond-expand
+ ((or (library (scheme hash-table)))
+  (begin (define (scheme-hash-table-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (hash-table:hash x)
+      (unsupported 'hash-table:hash))
+    (define (hash-table:string-hash x)
+      (unsupported 'hash-table:string-hash))
+    (define (hash-table:char-ci-hash x)
+      (unsupported 'hash-table:string-ci-hash))
+    (define (hash-table:hash-by-identity x)
+      (unsupported 'hash-table:hash-by-identity))
+
+    (define (scheme-hash-table-supported?) #f))))
+
+(cond-expand
+ ((or (library (srfi 13 strings))
+      (library (srfi 13)))
+  (begin (define (srfi-13-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (srfi-13:string-hash x)
+      (unsupported 'srfi-13:string-hash))
+    (define (srfi-13:char-ci-hash x)
+      (unsupported 'srfi-13:string-hash-ci))
+
+    (define (srfi-13-supported?) #f))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(cond-expand
+ (larceny
+  (begin (define gc-megabytes 1000)))
+ (else
+  (begin (define gc-megabytes 100))))
+
+(cond-expand
+ ((or larceny etc)
+  (begin (define (robust?) #t)))
+ ((or gauche gosh)
+  (begin (define (robust?)
+	   (if (member library-being-tested
+		       '())
+	       #t
+	       #f))))
+ ((or sagittarius)
+  (begin (define (robust?)
+	   (if (member library-being-tested
+		       '((rnrs hashtables)
+			 ;;(scheme comparator)
+			 (scheme hash-table)))
+	       #t
+	       #f))))
+ (else
+  (begin (define (robust?) #t))))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (unsupported name)
+  (display name)
+  (display " is not supported\n")
+  (error "unsupported: " name))
+
+(define library-being-tested '(scheme base))
+
+(define (herald)
+  (display "\n\nTesting ")
+  (write library-being-tested)
+  (display "\n\n"))
+
+(define (legit? x)
+  (and (fixnum? x)
+       (<= 0 x)))
+
+(define (stability name h0 h1)
+  (cond ((or (not (legit? h0))
+             (not (legit? h1)))
+         (display "Illegitimate hash values: ")
+	 (write name)
+	 (display " ")
+	 (write h0)
+	 (display " ")
+	 (write h1)
+	 (newline))
+        ((= h0 h1)
+         (display "Stable: ")
+         (write name)
+         (newline))
+        (else
+         (display "Unstable: ")
+         (write name)
+         (display " returned ")
+         (write (list h0 h1))
+         (newline))))
+
+(define (gc-test name hf x h0)
+  (define (gc)
+    (let loop ((n gc-megabytes))
+      (if (> n 0)
+          (begin (make-vector 125000)
+                 (loop (- n 1))))))
+  (gc)
+  (stability name h0 (hf x)))
+
+(define (circularity-test name hf x)
+  (if (robust?)
+      (begin
+	(display "Testing circularity...\n")
+	(if (not (legit? (hf x)))
+	    (begin (display "Circularity test failed: ")
+		   (write name)
+		   (newline))))
+      (display "Omitting circularity tests.\n")))
+
+(define (test-string-hash name hf)
+  (let* ((s (string #\a #\b #\c))
+         (h0 (hf s))
+         (ignored (begin (string-set! s 0 #\d)
+                         (string-set! s 1 #\e)
+                         (string-set! s 2 #\f)
+			 #f))
+         (h1 (hf s)))
+    (stability name h0 h1)
+    (gc-test name hf s h1)))
+
+(define (test-pair-hash name hf)
+  (let* ((x (list 'a 'b))
+         (h0 (hf x))
+         (ignored (begin (set-car! x '#(1 2 3))
+                         (set-cdr! x '(d e f))
+			 #f))
+         (h1 (hf x)))
+    (stability name h0 h1)
+    (gc-test name hf x h1)
+    (set-cdr! x x)
+    (circularity-test name hf x)))
+
+(define (test-vector-hash name hf)
+  (let* ((x (vector 'a 'b))
+         (h0 (hf x))
+         (ignored (begin (vector-set! x 0 '#(1 2 3))
+                         (vector-set! x 1 '(d e f))
+			 #f))
+         (h1 (hf x)))
+    (stability name h0 h1)
+    (gc-test name hf x h1)
+    (vector-set! x 0 x)
+    (vector-set! x 1 x)
+    (circularity-test name hf x)))
+
+(define (test-bytevector-hash name hf)
+  (let* ((x (bytevector 1 2 3))
+         (h0 (hf x))
+         (ignored (begin (bytevector-u8-set! x 0 100)
+                         (bytevector-u8-set! x 1 101)
+                         (bytevector-u8-set! x 2 102)
+			 #f))
+         (h1 (hf x)))
+    (stability name h0 h1)
+    (gc-test name hf x h1)))
+
+(define (test-comparator-hash name hf)
+  'FIXME)
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define (run-rnrs-hashtables-tests)
+  (set! library-being-tested '(rnrs hashtables))
+
+  (herald)
+
+  (test-string-hash 'string-hash    rnrs:string-hash)
+  (test-string-hash 'string-ci-hash rnrs:string-ci-hash)
+
+  (test-string-hash     'equal-hash rnrs:equal-hash)
+  (test-pair-hash       'equal-hash rnrs:equal-hash)
+  (test-vector-hash     'equal-hash rnrs:equal-hash)
+  (test-bytevector-hash 'equal-hash rnrs:equal-hash)
+  )
+
+(define (run-scheme-comparator-tests)
+  (set! library-being-tested '(scheme comparator))
+
+  (herald)
+
+  (test-string-hash     'default-hash comparator:default-hash)
+  (test-pair-hash       'default-hash comparator:default-hash)
+  (test-vector-hash     'default-hash comparator:default-hash)
+  (test-bytevector-hash 'default-hash comparator:default-hash)
+
+  (test-string-hash 'string-hash    comparator:string-hash)
+  (test-string-hash 'string-ci-hash comparator:string-ci-hash)
+
+  (test-string-hash     'default-hash   comparator:default-hash)
+  (test-pair-hash       'default-hash   comparator:default-hash)
+  (test-vector-hash     'default-hash   comparator:default-hash)
+  (test-bytevector-hash 'default-hash   comparator:default-hash)
+
+  (test-string-hash     'make-eq-comparator comparator:eq-hash)
+  (test-pair-hash       'make-eq-comparator comparator:eq-hash)
+  (test-vector-hash     'make-eq-comparator comparator:eq-hash)
+  (test-bytevector-hash 'make-eq-comparator comparator:eq-hash)
+
+  (test-string-hash     'make-eqv-comparator comparator:eqv-hash)
+  (test-pair-hash       'make-eqv-comparator comparator:eqv-hash)
+  (test-vector-hash     'make-eqv-comparator comparator:eqv-hash)
+  (test-bytevector-hash 'make-eqv-comparator comparator:eqv-hash)
+
+  (test-string-hash     'make-equal-comparator comparator:equal-hash)
+  (test-pair-hash       'make-equal-comparator comparator:equal-hash)
+  (test-vector-hash     'make-equal-comparator comparator:equal-hash)
+  (test-bytevector-hash 'make-equal-comparator comparator:equal-hash)
+
+  (test-comparator-hash 'comparator-hash comparator:comparator-hash)
+  )
+
+(define (run-scheme-hash-table-tests)
+  (set! library-being-tested '(scheme hash-table))
+
+  (herald)
+
+  (test-string-hash     'hash hash-table:hash)
+  (test-pair-hash       'hash hash-table:hash)
+  (test-vector-hash     'hash hash-table:hash)
+  (test-bytevector-hash 'hash hash-table:hash)
+
+  (test-string-hash    'string-hash    hash-table:string-hash)
+  (test-string-hash    'string-ci-hash hash-table:string-ci-hash)
+
+  (test-string-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-pair-hash       'hash-by-identity hash-table:hash-by-identity)
+  (test-vector-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-bytevector-hash 'hash-by-identity hash-table:hash-by-identity))
+
+(define (run-srfi-13-tests)
+  (set! library-being-tested '(srfi 13 strings))
+
+  (herald)
+
+  (test-string-hash    'string-hash    srfi-13:string-hash)
+  (test-string-hash    'string-ci-hash srfi-13:string-hash-ci))
+
+(if (rnrs-hashtables-supported?)
+    (run-rnrs-hashtables-tests))
+
+(if (scheme-comparator-supported?)
+    (run-scheme-comparator-tests))
+
+(if (scheme-hash-table-supported?)
+    (run-scheme-hash-table-tests))
+
+(if (srfi-13-supported?)
+    (run-srfi-13-tests))
