@@ -1,5 +1,15 @@
 ;;; #!r7rs
 
+;;; On MacOS:
+;;;
+;;; The following systems are able to run this program:
+;;;     larceny
+;;;     capy
+;;;     Chibi Scheme 0.12.0
+;;;     Chicken
+;;;     Gambit (must use gsc to obtain executable)
+;;;     
+;;;
 ;;; On Linux:
 ;;;
 ;;; The following systems are able to run this program:
@@ -327,7 +337,7 @@
       (unsupported 'rnrs:equal-hash))
     (define (rnrs:string-hash x)
       (unsupported 'rnrs:string-hash))
-    (define (rnrs:char-ci-hash x)
+    (define (rnrs:string-ci-hash x)
       (unsupported 'rnrs:string-ci-hash))
     (define (rnrs:symbol-hash x)
       (unsupported 'rnrs:symbol-hash))
@@ -403,7 +413,7 @@
   (begin 
     (define (srfi-13:string-hash x)
       (unsupported 'srfi-13:string-hash))
-    (define (srfi-13:char-ci-hash x)
+    (define (srfi-13:string-hash-ci x)
       (unsupported 'srfi-13:string-hash-ci))
 
     (define (srfi-13-supported?) #f))))
@@ -465,6 +475,12 @@
 (cond-expand
  ((or larceny etc)
   (begin (define (robust?) #t)))
+ (capy
+  (begin (define (robust?)
+           (if (member library-being-tested
+                       '())
+               #t
+               #f))))
  ((or gauche gosh)
   (begin (define (robust?)
            (if (member library-being-tested
