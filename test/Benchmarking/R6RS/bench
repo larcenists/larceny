@@ -205,7 +205,7 @@ larceny_comp ()
 
 larceny_exec ()
 {
-  time "${LARCENY}" --nocontract --r6rs --program "$1" < "$2"
+  time "${LARCENY}" ${OPTS} --nocontract --r6rs --program "$1" < "$2"
 }
 
 petit_comp ()
@@ -424,8 +424,19 @@ for system in $systems ; do
             EXEC=larceny_exec
             COMPOPTS=""
             OPTS="--regional"
-            EXTENSION="scm"
-            EXTENSIONCOMP="scm"
+            EXTENSION="sch"
+            EXTENSIONCOMP="slfasl"
+            COMPCOMMANDS=""
+            EXECCOMMANDS=""
+            ;;
+
+   larcenyStopCopy) NAME='LarcenyStopCopy'
+            COMP=larceny_comp
+            EXEC=larceny_exec
+            COMPOPTS=""
+            OPTS="--stopcopy"
+            EXTENSION="sch"
+            EXTENSIONCOMP="slfasl"
             COMPCOMMANDS=""
             EXECCOMMANDS=""
             ;;

@@ -103,6 +103,7 @@
 (define graph-system:colors
   '(("Larceny"       "800000")
     ("LarcenyRegional" "800030")
+    ("LarcenyStopcopy" "800060")
     ("Petit"         "a00000")
     ("PetitLarceny"  "a00000")
     ("Bigloo"        "000080")
@@ -134,6 +135,7 @@
 (define graph-system:classes
   '(("Larceny"       "larceny")
     ("LarcenyRegional" "larceny")
+    ("LarcenyStopCopy" "larceny")
     ("PetitLarceny"  "petit")
     ("Bigloo"        "bigloo")
     ("Capy"          "capy")
@@ -160,6 +162,7 @@
 (define graph-system:names
   '(("Larceny"       "Larceny")
     ("LarcenyRegional" "LarcenyRegional")
+    ("LarcenyStopCopy" "LarcenyStopcopy")
     ("PetitLarceny"  "Petit Larceny")
     ("Bigloo"        "Bigloo")
     ("Capy"          "Capy")

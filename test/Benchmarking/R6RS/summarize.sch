@@ -315,6 +315,9 @@
 (define (larceny-regional-results lines out)
   (generic2-results "LarcenyRegional" lines out))
 
+(define (larceny-stopcopy-results lines out)
+  (generic2-results "LarcenyStopCopy" lines out))
+
 (define (petit-larceny-results lines out)
   (generic2-results "PetitLarceny" lines out))
 
