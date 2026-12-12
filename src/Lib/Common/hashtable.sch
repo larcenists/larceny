@@ -577,6 +577,7 @@
 
     (define (rehash-without-collection!
              ht src dst hf gc-counter buckets! timestamp!)
+      (define max-rehash-attempts 5)
       (let loop ((src src)
                  (dst dst)
                  (t (gc-counter))
@@ -585,11 +586,24 @@
         (cond ((= t (gc-counter))
                (buckets! ht dst)
                (timestamp! ht t))
-              ((< attempts 3)
-               (loop dst
-                     (make-vector (vector-length dst) '())
-                     (gc-counter)
-                     (+ 1 attempts)))
+              ((< attempts max-rehash-attempts)
+               (let ((t (gc-counter)))
+
+                 ;; FIXME
+                 '(begin
+                 (display "                Rehashing a hash table of size ")
+                 (write (hashtable-size ht))
+                 (newline)
+                 )
+
+                 (rehash-buckets-in-place! dst hf)
+                 (if (= t (gc-counter))
+                     (begin (buckets! ht dst)
+                            (timestamp! ht t))
+                     (loop dst
+                           (make-vector (vector-length dst) '())
+                           (gc-counter)
+                           (+ 1 attempts)))))
               (else
                ; FIXME: should this raise a warning exception?
                (let ((out (current-error-port)))
@@ -600,6 +614,37 @@
                  (rehash-buckets! src dst hf)
                  (buckets! ht dst)
                  (timestamp! ht t))))))
+
+    ; Rehash entries that are in the wrong bucket.
+    ; ht is already locked.
+
+    (define (rehash-buckets-in-place! dst hf)
+      (let ((n (vector-length dst))
+            (FIXME 0))
+        (do ((i 0 (+ i 1)))
+            ((= i n))
+          (let loop ((bucket (vector-ref dst i))
+                     (prev #f))
+            (if (pair? bucket)                
+                (let* ((entry (car bucket))
+                       (key (car entry))
+                       (h (hf key))
+                       (j (mod h n)))
+                  (if (= i j)
+                      (loop (cdr bucket) bucket)
+                      (begin
+                        #;(set! FIXME (+ FIXME 1))
+                        (vector-set! dst j (cons entry (vector-ref dst j)))
+                        (let ((rest (cdr bucket)))
+                          (if prev
+                              (set-cdr! prev rest)
+                              (vector-set! dst i rest))
+                          (loop rest prev))))))))
+        '(begin
+        (display "                                      Rehashed ")
+        (write FIXME)
+        (display " entries.\n")))
+      )
 
     ; Copies all entries in the src vector to the dst vector,
     ; rehashing each key using the hash function hf.
