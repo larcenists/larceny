@@ -303,7 +303,11 @@
 (define (eq-hash x)
   (cond ((symbol? x) (symbol-hash x))
         (else
-         (.internal:machine-address x))))
+         (let* ((address (.internal:machine-address x)))
+           ;; This is a little better than just using the address.
+           ;; 32761 = 2^15 - 7
+           (fxlogxor (fxrshl (fxlogand 32761 address) 3)
+                     address)))))
 
 (define (eqv-hash x)
   (cond ((number? x)
@@ -313,10 +317,8 @@
         ((or (memv x '("" #()))
              (and (bytevector? x) (= 0 (bytevector-length x))))
          (object-hash x))
-        ((symbol? x)
-         (symbol-hash x))
         (else
-         (.internal:machine-address x))))
+         (eq-hash x))))
 
 ; An object is gc-sensitive if and only if its eq-hash might
 ; be changed by a garbage collection.
@@ -348,6 +350,8 @@
 (let ((%hashtable? (rtd-predicate *hashtable-rtd*))
       (make-raw-ht
        (let ((raw-maker (rtd-constructor *hashtable-rtd*))
+             ;; If the hash function is stable (the usual case),
+             ;; then the most recent hash calculation can be cached.
              (make-safe-hasher-caching
               (lambda (hf)
                 (let ((cache #f))
@@ -365,6 +369,9 @@
                                    (assertion-violation
                                     'hashtable
                                     "illegal hash value" h key))))))))))
+             ;; This hash function is used by eq? and eqv? tables.
+             ;; FIXME: the safety checks should be moved into
+             ;; eq-hash and eqv-hash, where they are often unnecessary.
              (make-safe-hasher
               (lambda (hf)
                 (lambda (key)
@@ -490,6 +497,46 @@
              (cons (car y)
                    (remq1 x (cdr y))))))
     
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; Start of rehashing section.
+;;;
+;;; Rehashing is necessary when
+;;;     the hash table is reset or resized
+;;;     the hash table is of type eq? or eqv?
+;;;         and a gc may have moved objects
+;;;         and one of the following operations is performed
+;;;             hashtable-ref
+;;;             hashtable-set!    (can change size of table)
+;;;             hashtable-delete! (can change size of table)
+;;;             hashtable-update! (can change size of table)
+;;;             hashtable-contains?
+;;;         on a gc-sensitive key
+;;;         and that operation doesn't find the key
+;;;
+;;; For stable hash functions (the table is of type usual),
+;;; rehashing is straightforward.
+;;;
+;;; At this time, the only unstable hash functions that are
+;;; supported are eq-hash and eqv-hash.  With those hash
+;;; functions, rehashing is a bit convoluted because:
+;;;
+;;;     those operations have to search two vectors of buckets
+;;;     Larceny supports multiple garbage collectors
+;;;     a minor gc promotes buckets0 into buckets1
+;;;         without rehashing keys that were already in buckets1
+;;;     a major gc rehashes all keys that were in buckets1
+;;;         and then promotes buckets0 into buckets1
+;;;     the rehashing must be completed before the next gc;
+;;;         it doesn't matter if a minor gc occurs during rehashing;
+;;;         if a major gc occurs, the rehashing starts over;
+;;;         if multiple attempts fail, the hash table reverts
+;;;             to using a single bucket in buckets1,
+;;;             which effectively means it is using an
+;;;             association list
+;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
     ; Resizes and rehashes the hashtable.
     ; ht is not locked.
 
@@ -526,15 +573,23 @@
           (unlock! ht)
           (assert (memq type '(usual eq? eqv?)))))))
 
-    ; Rehashes the older gc-sensitive entries.
+    ; Rehashes the older gc-sensitive entries, without resizing.
     ; ht is not locked.
 
     (define (rehash1! ht)
       (lock! ht)
-      (rehash1-locked! ht (vector-length (buckets1 ht)))
-      (unlock! ht))
+;     (rehash1-locked! ht (vector-length (buckets1 ht)))
+      (let ((rehash rehash-buckets-in-place-without-collection!)
+            (dst (buckets1 ht))
+            (hf (if (eq? (htype ht) 'eq?) eq-hash eqv-hash))
+            (gc-counter major-gc-counter)
+            (buckets! buckets1!)
+            (timestamp! timestamp1!))
+        (rehash ht dst hf gc-counter buckets! timestamp!)
+        (unlock! ht)))
 
-    ; Rehashes the older gc-sensitive entries.
+    ; Rehashes the older gc-sensitive entries
+    ; into a differently sized vector of buckets.
     ; ht is already locked.
 
     (define (rehash1-locked! ht n)
@@ -577,32 +632,58 @@
 
     (define (rehash-without-collection!
              ht src dst hf gc-counter buckets! timestamp!)
-      (define max-rehash-attempts 5)
-      (let loop ((src src)
-                 (dst dst)
-                 (t (gc-counter))
-                 (attempts 0))
+      (let ((t (gc-counter)))
         (rehash-buckets! src dst hf)
         (cond ((= t (gc-counter))
                (buckets! ht dst)
-               (timestamp! ht t))
-              ((< attempts max-rehash-attempts)
+               (timestamp! ht t)
+               #t)
+              ;; A gc occurred during the promotion/resizing.
+              ;; We don't need to allocate a new vector of buckets.
+              ((rehash-buckets-in-place-without-collection!
+                ht dst hf gc-counter buckets! timestamp!)
+               #t)
+              (else
+               ;; Giving up.
+               (let ((dst (make-vector 1 '())))
+                 (rehash-buckets! src dst hf)
+                 (buckets! ht dst)
+                 (timestamp! ht t)
+                 #f)))))
+
+    ; Tries to rehash entries that are in the wrong bucket
+    ; without garbage collection.
+    ; Returns #t if successful, else returns #f.
+    ;
+    ; ht is the hash table
+    ; dst is the vector of buckets to rehash
+    ; hf is either eq-hash or eqv-hash
+    ; gc-counter is either gc-counter or major-gc-counter
+    ; buckets! is either buckets0! or buckets1!
+    ; timestamp! is either timestamp0! or timestamp1!
+
+    (define (rehash-buckets-in-place-without-collection!
+             ht dst hf gc-counter buckets! timestamp!)
+      (define max-rehash-attempts 5)
+      (let loop ((t (gc-counter))
+                 (attempts 0))
+        (cond ((< attempts max-rehash-attempts)
                (let ((t (gc-counter)))
 
-                 ;; FIXME
-                 '(begin
-                 (display "                Rehashing a hash table of size ")
-                 (write (hashtable-size ht))
-                 (newline)
-                 )
+                 ;; FIXME: this is just for debugging
+                 #;
+                 (begin
+                   (display "                Rehashing a hash table of size ")
+                   (write (hashtable-size ht))
+                   (newline)
+                   )
 
                  (rehash-buckets-in-place! dst hf)
                  (if (= t (gc-counter))
                      (begin (buckets! ht dst)
-                            (timestamp! ht t))
-                     (loop dst
-                           (make-vector (vector-length dst) '())
-                           (gc-counter)
+                            (timestamp! ht t)
+                            #t)
+                     (loop (gc-counter)
                            (+ 1 attempts)))))
               (else
                ; FIXME: should this raise a warning exception?
@@ -610,17 +691,14 @@
                  (display "WARNING: hashtable too large " out)
                  (display "for this garbage collector" out)
                  (newline out))
-               (let ((dst (make-vector 1 '())))
-                 (rehash-buckets! src dst hf)
-                 (buckets! ht dst)
-                 (timestamp! ht t))))))
+               #f))))
 
     ; Rehash entries that are in the wrong bucket.
     ; ht is already locked.
 
     (define (rehash-buckets-in-place! dst hf)
       (let ((n (vector-length dst))
-            (FIXME 0))
+            (FIXME 0))                ; FIXME is just for debugging
         (do ((i 0 (+ i 1)))
             ((= i n))
           (let loop ((bucket (vector-ref dst i))
@@ -640,10 +718,12 @@
                               (set-cdr! prev rest)
                               (vector-set! dst i rest))
                           (loop rest prev))))))))
-        '(begin
-        (display "                                      Rehashed ")
-        (write FIXME)
-        (display " entries.\n")))
+        ;; FIXME: this is just for debugging
+        #;
+        (begin
+          (display "                                      Rehashed ")
+          (write FIXME)
+          (display " entries.\n")))
       )
 
     ; Copies all entries in the src vector to the dst vector,
@@ -661,7 +741,13 @@
                    (h (hf key))
                    (j (mod h n)))
               (vector-set! dst j (cons entry (vector-ref dst j))))))))
-    
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; End of rehashing section.
+;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
     ; Returns the keys and values of the hashtable as two vectors.
     
     (define (ht-entries ht)
@@ -868,7 +954,10 @@
              (v1 (buckets1 ht))
              (n (+ (vector-length v)
                    (if v1 (vector-length v1) 0))))
-        (if (or (< n k)
+        ;; n is the number of buckets (excluding buckets0)
+        ;; k is the number of entries in the table
+        ;; we want k/2 <= n <= 3k
+        (if (or (< (+ n n) k)
                 (< (* 3 (+ defaultn k)) n))
             (resize ht))
         (unspecified)))
