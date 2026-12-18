@@ -873,18 +873,18 @@
 
   (herald)
 
-  (test-string-hash     'hash hash-table:hash)
-  (test-pair-hash       'hash hash-table:hash)
-  (test-vector-hash     'hash hash-table:hash)
-  (test-bytevector-hash 'hash hash-table:hash)
+  (test-string-hash     'hash srfi-69:hash)
+  (test-pair-hash       'hash srfi-69:hash)
+  (test-vector-hash     'hash srfi-69:hash)
+  (test-bytevector-hash 'hash srfi-69:hash)
 
-  (test-string-hash    'string-hash    hash-table:string-hash)
-  (test-string-hash    'string-ci-hash hash-table:string-ci-hash)
+  (test-string-hash    'string-hash    srfi-69:string-hash)
+  (test-string-hash    'string-ci-hash srfi-69:string-ci-hash)
 
-  (test-string-hash     'hash-by-identity hash-table:hash-by-identity)
-  (test-pair-hash       'hash-by-identity hash-table:hash-by-identity)
-  (test-vector-hash     'hash-by-identity hash-table:hash-by-identity)
-  (test-bytevector-hash 'hash-by-identity hash-table:hash-by-identity))
+  (test-string-hash     'hash-by-identity srfi-69:hash-by-identity)
+  (test-pair-hash       'hash-by-identity srfi-69:hash-by-identity)
+  (test-vector-hash     'hash-by-identity srfi-69:hash-by-identity)
+  (test-bytevector-hash 'hash-by-identity srfi-69:hash-by-identity))
 
 (define (run-srfi-114-tests)
 
@@ -938,18 +938,18 @@
 
   (herald)
 
-  (test-string-hash     'hash hash-table:hash)
-  (test-pair-hash       'hash hash-table:hash)
-  (test-vector-hash     'hash hash-table:hash)
-  (test-bytevector-hash 'hash hash-table:hash)
+  (test-string-hash     'hash srfi-125:hash)
+  (test-pair-hash       'hash srfi-125:hash)
+  (test-vector-hash     'hash srfi-125:hash)
+  (test-bytevector-hash 'hash srfi-125:hash)
 
-  (test-string-hash    'string-hash    hash-table:string-hash)
-  (test-string-hash    'string-ci-hash hash-table:string-ci-hash)
+  (test-string-hash    'string-hash    srfi-125:string-hash)
+  (test-string-hash    'string-ci-hash srfi-125:string-ci-hash)
 
-  (test-string-hash     'hash-by-identity hash-table:hash-by-identity)
-  (test-pair-hash       'hash-by-identity hash-table:hash-by-identity)
-  (test-vector-hash     'hash-by-identity hash-table:hash-by-identity)
-  (test-bytevector-hash 'hash-by-identity hash-table:hash-by-identity))
+  (test-string-hash     'hash-by-identity srfi-125:hash-by-identity)
+  (test-pair-hash       'hash-by-identity srfi-125:hash-by-identity)
+  (test-vector-hash     'hash-by-identity srfi-125:hash-by-identity)
+  (test-bytevector-hash 'hash-by-identity srfi-125:hash-by-identity))
 
 (define (run-srfi-126-tests)
   (set! library-being-tested '(srfi 126))
