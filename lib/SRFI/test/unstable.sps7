@@ -20,7 +20,7 @@
 ;;;
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;;
-;;; The following systems are unable to run this program:
+;;; Why certain systems are unable to run this program:
 ;;;
 ;;; Chibi Scheme doesn't like the #!r7rs flag, so I took it down.
 ;;; Chibi Scheme also can't find the (scheme comparator) library,
@@ -313,6 +313,119 @@
            (equal-comparator srfi-114:equal-comparator))))
  (else))
 
+
+;;; All of the hash functions exported by SRFI 125 are deprecated,
+;;; but may still be in widespread use.
+;;;
+;;; From SRFI 125:
+;;;
+;;;     Implementations are permitted to ignore user-specified
+;;;     hash functions in certain circumstances. Specifically,
+;;;     if the equality predicate, whether passed as part of a
+;;;     comparator or explicitly, is more fine-grained (in the
+;;;     sense of R7RS-small section 6.1) than equal?, the
+;;;     implementation is free — indeed, is encouraged — to
+;;;     ignore the user-specified hash function and use
+;;;     something implementation-dependent. This allows the use
+;;;     of addresses as hashes, in which case the keys must be
+;;;     rehashed if they are moved by the garbage collector.
+;;;     Such a hash function is unsafe to use outside the
+;;;     context of implementation-provided hash tables. It can
+;;;     of course be exposed by an implementation as an
+;;;     extension, with suitable warnings against inappropriate
+;;;     uses.
+;;;
+;;;     It is an error to mutate a key during or after its
+;;;     insertion into a hash table in such a way that the hash
+;;;     function of the table will return a different result
+;;;     when applied to that key.
+;;;
+;;; That last paragraph is interestingly unspecific:  How are
+;;; programmers to know whether mutating a key will cause the
+;;; hash function of the table to return a different result
+;;; when applied to that key?  Especially when the equality
+;;; predicate is more fine-grained than equal?, in which case
+;;; implementations are encouraged to ignore the user-specified
+;;; hash function and use smoething implementation-dependent?
+;;;
+;;; The only way to find out is to experiment.  Such experiments
+;;; necessarily run the risk of mutating a key after it has been
+;;; inserted into a hash table.
+;;;
+;;; SRFI 125 uses comparators, while deprecating the use of
+;;; using equality predicates and hash functions that aren't
+;;; paired together within a comparator, so we have to test
+;;; how the hash tables work with certain comparators.
+;;; I'm going to push that off to a new test of hash tables.
+
+(cond-expand
+ ((library (srfi 125))
+  (import (rename
+           (only (srfi 125)
+                 hash
+                 string-hash
+                 string-ci-hash
+                 hash-by-identity)
+           (hash             srfi-125:hash)
+           (string-hash      srfi-125:string-hash)
+           (string-ci-hash   srfi-125:string-ci-hash)
+           (hash-by-identity srfi-125:hash-by-identity))))
+ (else))
+
+;;; SRFI 126 is backwards-compatible with (rnrs hashtables),
+;;; so we can use exactly the same tests.
+;;; (The extensions made by SRFI 126 are irrelevant to the
+;;; stability of hash functions.)
+
+(cond-expand
+ ((and (library (srfi 126))
+       (not gauche))
+  (import (rename
+           (only (srfi 126)
+                 equal-hash
+                 string-hash
+                 string-ci-hash
+                 symbol-hash)
+           (equal-hash     srfi-126:equal-hash)
+           (string-hash    srfi-126:string-hash)
+           (string-ci-hash srfi-126:string-ci-hash)
+           (symbol-hash    srfi-126:symbol-hash))))
+ (else))
+
+(cond-expand
+ ((and (library (srfi 128))
+       (not chibi))
+  (import (rename
+           (only (scheme comparator)
+                 comparator-hash-function                
+                 make-comparator
+                 make-default-comparator
+                 make-pair-comparator
+                 make-list-comparator
+                 make-vector-comparator
+                 make-eq-comparator
+                 make-eqv-comparator
+                 make-equal-comparator
+                 boolean-hash
+                 char-hash
+                 char-ci-hash
+                 string-hash
+                 string-ci-hash
+                 symbol-hash
+                 number-hash
+                 default-hash
+                 comparator-hash)
+           (boolean-hash    comparator:boolean-hash)
+           (char-hash       comparator:char-hash)
+           (char-ci-hash    comparator:char-ci-hash)
+           (string-hash     comparator:string-hash)
+           (string-ci-hash  comparator:string-ci-hash)
+           (number-hash     comparator:number-hash)
+           (default-hash    comparator:default-hash)
+           (comparator-hash comparator:comparator-hash))))
+ (else))
+
+
 ;;; Conditional definitions.
 
 (cond-expand
@@ -464,6 +577,47 @@
 
     (define (srfi-114-supported?) #f))))
 
+;;; All of the hash functions exported by SRFI 125 are deprecated,
+;;; but may still be in widespread use.
+
+(cond-expand
+ ((library (srfi 125))
+  (begin (define (srfi-125-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (srfi-125:hash x)
+      (unsupported 'srfi-125:hash))
+    (define (srfi-125:string-hash x)
+      (unsupported 'srfi-125:string-hash))
+    (define (srfi-125:char-ci-hash x)
+      (unsupported 'srfi-125:string-ci-hash))
+    (define (srfi-125:hash-by-identity x)
+      (unsupported 'srfi-125:hash-by-identity))
+
+    (define (srfi-125-supported?) #f))))
+
+;;; Essentially the same as for (rnrs hashtables).
+
+(cond-expand
+ ((and (library (srfi 126))
+       (not gauche))
+  (begin (define (srfi-126-supported?) #t)
+         ))
+ (else
+  (begin 
+    (define (srfi-126:equal-hash x)
+      (unsupported 'srfi-126:equal-hash))
+    (define (srfi-126:string-hash x)
+      (unsupported 'srfi-126:string-hash))
+    (define (srfi-126:string-ci-hash x)
+      (unsupported 'srfi-126:string-ci-hash))
+    (define (srfi-126:symbol-hash x)
+      (unsupported 'srfi-126:symbol-hash))
+
+    (define (srfi-126-supported?) #f))))
+
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (cond-expand
@@ -493,7 +647,9 @@
                        '((rnrs hashtables)
                          ;;(scheme comparator)
                          (scheme hash-table)
-                         (srfi 69 basic-hash-tables)))
+                         (srfi 69 basic-hash-tables)
+                         (srfi 125)
+                         (srfi 126)))
                #t
                #f))))
  (else
@@ -526,12 +682,14 @@
   (and (fixnum? x)
        (<= 0 x)))
 
-(define (stability name h0 h1)
+(define (stability type name h0 h1)
   (cond ((not (testing-fragility?))
          'do-nothing)
         ((or (not (legit? h0))
              (not (legit? h1)))
-         (display "Illegitimate hash values: ")
+         (display "Illegitimate hash values: (")
+         (display type)
+         (display ") ")
          (write name)
          (display " ")
          (write h0)
@@ -539,24 +697,34 @@
          (write h1)
          (newline))
         ((= h0 h1)
-         (display "Stable: ")
+         (display "Stable:   (")
+         (display type)
+         (display ") ")
+         (display (make-string
+                   (max 0 (- (string-length "bytevectors")
+                             (string-length type)))))
          (write name)
          (newline))
         (else
-         (display "Unstable: ")
+         (display "Unstable: (")
+         (display type)
+         (display ") ")
+         (display (make-string
+                   (max 0 (- (string-length "bytevectors")
+                             (string-length type)))))
          (write name)
          (display " returned ")
          (write (list h0 h1))
          (newline))))
 
-(define (gc-test name hf x h0)
+(define (gc-test type name hf x h0)
   (define (gc)
     (let loop ((n gc-megabytes))
       (if (> n 0)
           (begin (make-vector 125000)
                  (loop (- n 1))))))
   (gc)
-  (stability name h0 (hf x)))
+  (stability "wrt gc" name h0 (hf x)))
 
 (define (circularity-test name hf x)
   (if (robust?)
@@ -569,51 +737,55 @@
       (display "Omitting circularity tests.\n")))
 
 (define (test-string-hash name hf)
-  (let* ((s (string #\a #\b #\c))
+  (let* ((type "strings")
+         (s (string #\a #\b #\c))
          (h0 (hf s))
          (ignored (begin (string-set! s 0 #\d)
                          (string-set! s 1 #\e)
                          (string-set! s 2 #\f)
                          #f))
          (h1 (hf s)))
-    (stability name h0 h1)
-    (gc-test name hf s h1)))
+    (stability type name h0 h1)
+    (gc-test type name hf s h1)))
 
 (define (test-pair-hash name hf)
-  (let* ((x (list 'a 'b))
+  (let* ((type "pairs")
+         (x (list 'a 'b))
          (h0 (hf x))
          (ignored (begin (set-car! x '#(1 2 3))
                          (set-cdr! x '(d e f))
                          #f))
          (h1 (hf x)))
-    (stability name h0 h1)
-    (gc-test name hf x h1)
+    (stability type name h0 h1)
+    (gc-test type name hf x h1)
     (set-cdr! x x)
     (circularity-test name hf x)))
 
 (define (test-vector-hash name hf)
-  (let* ((x (vector 'a 'b))
+  (let* ((type "vectors")
+         (x (vector 'a 'b))
          (h0 (hf x))
          (ignored (begin (vector-set! x 0 '#(1 2 3))
                          (vector-set! x 1 '(d e f))
                          #f))
          (h1 (hf x)))
-    (stability name h0 h1)
-    (gc-test name hf x h1)
+    (stability type name h0 h1)
+    (gc-test type name hf x h1)
     (vector-set! x 0 x)
     (vector-set! x 1 x)
     (circularity-test name hf x)))
 
 (define (test-bytevector-hash name hf)
-  (let* ((x (bytevector 1 2 3))
+  (let* ((type "bytevectors")
+         (x (bytevector 1 2 3))
          (h0 (hf x))
          (ignored (begin (bytevector-u8-set! x 0 100)
                          (bytevector-u8-set! x 1 101)
                          (bytevector-u8-set! x 2 102)
                          #f))
          (h1 (hf x)))
-    (stability name h0 h1)
-    (gc-test name hf x h1)))
+    (stability type name h0 h1)
+    (gc-test type name hf x h1)))
 
 (define (test-comparator-hash name hf)
   'FIXME)
@@ -761,6 +933,38 @@
     (test-vector-hash     'equal-hash    equal-hash)
     (test-bytevector-hash 'equal-hash    eq-hash)))
 
+(define (run-srfi-125-tests)
+  (set! library-being-tested '(srfi 125))
+
+  (herald)
+
+  (test-string-hash     'hash hash-table:hash)
+  (test-pair-hash       'hash hash-table:hash)
+  (test-vector-hash     'hash hash-table:hash)
+  (test-bytevector-hash 'hash hash-table:hash)
+
+  (test-string-hash    'string-hash    hash-table:string-hash)
+  (test-string-hash    'string-ci-hash hash-table:string-ci-hash)
+
+  (test-string-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-pair-hash       'hash-by-identity hash-table:hash-by-identity)
+  (test-vector-hash     'hash-by-identity hash-table:hash-by-identity)
+  (test-bytevector-hash 'hash-by-identity hash-table:hash-by-identity))
+
+(define (run-srfi-126-tests)
+  (set! library-being-tested '(srfi 126))
+
+  (herald)
+
+  (test-string-hash 'string-hash    srfi-126:string-hash)
+  (test-string-hash 'string-ci-hash srfi-126:string-ci-hash)
+
+  (test-string-hash     'equal-hash srfi-126:equal-hash)
+  (test-pair-hash       'equal-hash srfi-126:equal-hash)
+  (test-vector-hash     'equal-hash srfi-126:equal-hash)
+  (test-bytevector-hash 'equal-hash srfi-126:equal-hash)
+  )
+
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 (if (rnrs-hashtables-supported?)
@@ -780,3 +984,10 @@
 
 (if (srfi-114-supported?)
     (run-srfi-114-tests))
+
+(if (srfi-125-supported?)
+    (run-srfi-125-tests))
+
+(if (srfi-126-supported?)
+    (run-srfi-126-tests))
+

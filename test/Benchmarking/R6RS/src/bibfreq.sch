@@ -60,6 +60,6 @@
          (name "bibfreq"))
     (run-r6rs-benchmark
      (string-append name ":" s2)
-     1
+     count
      (lambda () (go (hide count input1)))
      (lambda (result) (equal? result output)))))

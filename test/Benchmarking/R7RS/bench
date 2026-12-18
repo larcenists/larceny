@@ -514,7 +514,7 @@ for system in $systems ; do
             COMP=larceny_comp
             EXEC=larceny_exec
             COMPOPTS=""
-            OPTS="--regional"
+            OPTS="--regional --quiet"
             EXTENSION="scm"
             EXTENSIONCOMP="scm"
             COMPCOMMANDS=""

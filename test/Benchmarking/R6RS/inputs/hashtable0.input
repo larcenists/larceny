@@ -1,7 +1,7 @@
-10       ; number of iterations
-1000000  ; number of items added to stress the eq? hashtable
-1000000  ; number of items added to stress the eqv? hashtable
-1002005  ; number of items in table at end of benchmark
+500      ; number of iterations
+50000    ; number of items added to stress the eq? hashtable
+50000    ; number of items added to stress the eqv? hashtable
+52005    ; number of items in table at end of benchmark
          ; (always 2005 plus number of items added to stress the table)
 
 
