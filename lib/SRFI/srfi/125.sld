@@ -79,6 +79,10 @@
    (else
     (begin (define string-ci=? string=?))))
 
+  (cond-expand
+   (larceny
+    (import (larceny deprecated))))
+
   (include "125.body.scm")
 
   ) ; eof

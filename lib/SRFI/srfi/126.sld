@@ -32,6 +32,11 @@
    (prefix (rnrs hashtables) rnrs-)  ; added for Larceny
    (srfi 1)
    (srfi 27))
+
+  (cond-expand
+   (larceny
+    (import (larceny deprecated))))
+
   (begin
 #;                                   ; commented out for Larceny
     ;; Smallest allowed in R6RS.

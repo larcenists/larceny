@@ -97,7 +97,7 @@
 
   (cond-expand
    (larceny
-    (import (primitives issue-deprecated-warnings?))))
+    (import (larceny deprecated))))
 
   (export regexp regexp? valid-sre? rx regexp->sre char-set->sre
           regexp-matches regexp-matches? regexp-search

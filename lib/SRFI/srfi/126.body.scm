@@ -4,7 +4,8 @@
     ((capacity) (make-eq-hashtable capacity #f))
     ((capacity weakness)
      (when weakness
-       (error "No weak or ephemeral hashtables supported."))
+       (issue-warning-deprecated
+        "Larceny does not yet support weak or ephemeral hashtables."))
      (if capacity
          (rnrs-make-eq-hashtable capacity)
          (rnrs-make-eq-hashtable)))))
@@ -15,7 +16,8 @@
     ((capacity) (make-eqv-hashtable capacity #f))
     ((capacity weakness)
      (when weakness
-       (error "No weak or ephemeral hashtables supported."))
+       (issue-warning-deprecated
+        "Larceny does not yet support weak or ephemeral hashtables."))
      (if capacity
          (rnrs-make-eqv-hashtable capacity)
          (rnrs-make-eqv-hashtable)))))
@@ -32,7 +34,8 @@
        (make-eqv-hashtable capacity weakness))
       (else
        (when weakness
-         (error "No weak or ephemeral hashtables supported."))
+         (issue-warning-deprecated
+          "Larceny does not yet support weak or ephemeral hashtables."))
        (let ((hash (if (pair? hash)
                        (car hash)
                        hash)))
@@ -125,7 +128,8 @@
     ((hashtable mutable) (hashtable-copy hashtable mutable #f))
     ((hashtable mutable weakness)
      (when weakness
-       (error "No weak or ephemeral tables supported."))
+       (issue-warning-deprecated
+        "Larceny does not yet support weak or ephemeral hashtables."))
      (rnrs-hashtable-copy hashtable mutable))))
 
 (define hashtable-clear!
