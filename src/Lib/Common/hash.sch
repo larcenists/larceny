@@ -104,8 +104,12 @@
                                        budget)
                         adj:record))
               ((procedure? x)
-               (combine (hash-on-equal (procedure-ref x 0) budget)
-                        adj:proc))
+               (let* ((budget0 (quotient budget 2))
+                      (budget1 (- budget budget0))
+                      (h0 (hash-on-equal (procedure-ref x 0) budget0))
+                      (h1 (hash-on-equal (procedure-ref x 1) budget1))
+                      (h (combine h0 h1)))
+                 (combine h adj:proc)))
               (else
                (object-hash x)))
         adj:weird))
@@ -150,7 +154,10 @@
                              (combine (object-hash
                                        (inexact->exact (numerator x)))
                                       adj:flonum)
-                             (object-hash (inexact->exact (denominator x)))))
+                             (let ((den (denominator x)))
+                               (if (infinite? den)
+                                   (object-hash den)
+                                   (object-hash (inexact->exact den))))))
                            ((real? x)
                             adj:weird)
                            (else adj:weird))))
@@ -180,5 +187,7 @@
   (set! equal-hash
         (lambda (x)
           (hash-on-equal x budget0))))
+
+(procedure-hasher equal-hash)
 
 ; eof
