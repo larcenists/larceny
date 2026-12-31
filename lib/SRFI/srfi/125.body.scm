@@ -13,35 +13,6 @@
 
 ;;; Private stuff, not exported.
 
-;;; Ten of the SRFI 125 procedures are deprecated, and another
-;;; two allow alternative arguments that are deprecated.
-
-(define (issue-deprecated-warnings?) #t)
-
-(define (issue-warning-deprecated name-of-deprecated-misfeature)
-  (if (not (memq name-of-deprecated-misfeature already-warned))
-      (begin
-       (set! already-warned
-             (cons name-of-deprecated-misfeature already-warned))
-       (if (issue-deprecated-warnings?)
-           (let ((out (current-error-port)))
-             (display "WARNING: " out)
-             (display name-of-deprecated-misfeature out)
-             (newline out)
-             (display "    is deprecated by SRFI 125.  See" out)
-             (newline out)
-             (display "    " out)
-             (display url:deprecated out)
-             (newline out))))))
-
-(define url:deprecated
-  "http://srfi.schemers.org/srfi-125/srfi-125.html")
-
-; List of deprecated features for which a warning has already
-; been issued.
-
-(define already-warned '())
-
 ;;; Comparators contain a type test predicate, which implementations
 ;;; of the hash-table-set! procedure can use to reject invalid keys.
 ;;; That's hard to do without sacrificing interoperability with R6RS
