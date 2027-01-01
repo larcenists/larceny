@@ -118,10 +118,6 @@
   (let* ((nchunks (vector-length chunks))
          (first   (vector-ref chunks 0))
          (last    (vector-ref chunks (- nchunks 1)))
-         ;; number of characters in the text being created
-         ;; plus the number of characters in the first chunk
-         ;; that aren't really part of the text being created
-         (nchars  (+ len i0))
          ;; True if all but the last chunk are entirely Ascii.
          (ascii-but-last?
           (let loop ((j 0))
@@ -132,25 +128,26 @@
                     ((= sjn larceny:text-N)
                      (loop (+ j 1)))
                     (else #f))))))
+    ;; On to examining the last chunk.
     (call-with-values
         (lambda ()
           (let* ((nbytes (bytevector-length last))
                  (start (if (eq? first last) i0 0))
-                 (end   (+ i0
-                           (remainder len larceny:text-N))))
+                 (end   (remainder (+ len i0) larceny:text-N)))
             (define (combine h byte i)
               ;; (write (list h byte i)) (newline)
-              (if (and (<= start i)
-                       (< i end))
+              (if (<= start i)
                   (remainder (+ (* 33 h) byte) hash-bound)
                   h))
-            ;; We have to examine every byte of the last chunk,
-            ;; but we only hash on chars between start and end.
+            ;; If the last chunk is the first, then we still
+            ;; have to examine the first i0 characters even
+            ;; though they aren't part of the text.
+            ;; We only hash on chars between start and end.
             (let loop ((i 0)   ; character index
                        (j 0)   ; byte index
                        (h len) ; hash being computed
                        (ascii? ascii-but-last?))
-              (if (= j nbytes)
+              (if (= i end)
                   (values h ascii?)
                   (let ((byte (bytevector-u8-ref last j)))
                     (cond ((< byte 128)
@@ -238,7 +235,7 @@
            (<= 0 i))
       (let* ((k      (larceny:text.k txt))
              (chunks (larceny:text.chunks txt))
-	     #;(h      (text-hash txt))
+             (h      (text-hash txt))
              (len    (length&i0.length k))
              (i0     (length&i0.i0 k))
              (i+i0   (+ i i0))
@@ -247,8 +244,9 @@
         (if (< i len)
             (let* ((sj (vector-ref chunks j))
                    (sjn (bytevector-length sj)))
-              (if #;(even? h)
-		  (if (< j (- (vector-length chunks) 1))
+              (if (even? h)
+                  #;
+                  (if (< j (- (vector-length chunks) 1))
                       (= sjn larceny:text-N)
                       (= sjn (remainder (+ i0 len) larceny:text-N)))
                   (integer->char (bytevector-u8-ref sj ii))
