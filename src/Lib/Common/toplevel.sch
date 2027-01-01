@@ -935,6 +935,11 @@
   (environment-set! larc 'larceny:text-N larceny:text-N)
   (environment-set! larc 'larceny:the-empty-text larceny:the-empty-text)
 
+  ;;     defined in text.sch but not exported by (scheme text)
+  ;;     FIXME: should be used by equal-hash and object-hash
+
+  (environment-set! larc 'text-hash text-hash)
+
   ;;     defined in text.sch and exported by (scheme text)
 
   (environment-set! larc 'text? text?)

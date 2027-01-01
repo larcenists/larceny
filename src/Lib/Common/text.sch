@@ -23,6 +23,12 @@
 ;;; FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 ;;; OTHER DEALINGS IN THE SOFTWARE. 
 
+;;; Some additional changes were made at the start of 2027:
+;;;     several comments were added
+;;;     a hash field was added to the representation
+;;;     that hash field encodes whether all characters are fixed-width
+;;;         (this implements John Cowan's suggestion in issue #824)
+
 ($$trace "text")
 
 (define (larceny:text-complain name . args)
@@ -38,13 +44,21 @@
                      (string-length s))
       (larceny:text-complain 'string->text s)))
 
-;;; A portable implementation can't rely on inlining,
-;;; but it can rely on macros.
+;;; Maximum chunk size, in characters.
 
 (define larceny:text-N 128)
 
+;;; len is the total length of the text
+;;; i0 is how many characters at the start of the first chunk
+;;;     are not actually part of this text, but are present
+;;;     because they were part of some text from which this
+;;;     text was obtained (via subtext, for example)
+
 (define (length&i0 len i0)
   (+ (* larceny:text-N len) i0))
+
+;;; A portable implementation can't rely on inlining,
+;;; but it can rely on macros.
 
 #;
 (define (length&i0.length k)
@@ -64,6 +78,111 @@
    ((_ k)
     (remainder k larceny:text-N))))
 
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;;
+;;; At the end of 2026, issue #824 was implemented by adding a
+;;; hash field to the representation of records.
+;;;
+;;; A hash value is stored into that field whenever a new text
+;;; is created.
+;;;
+;;; If the hash value is even, then all of the text's characters
+;;; (including characters in the first chunk that aren't really
+;;; part of the text) are of fixed width.  Since this file uses
+;;; UTF-8, that would mean all characters occupy 1 byte.
+;;;
+;;; If the hash value is odd, then the text contains at least
+;;; one character that occupies more than 1 byte.
+;;; (That character might be in the part of the first chunk
+;;; that isn't really part of this text.)
+;;;
+;;; To compute the hash in O(1) time, the hash value uses only
+;;;     the true length of the text
+;;;     all of the characters in the final chunk,
+;;;         which might be the first chunk, in which case the
+;;;         hash value does not depend on characters that are
+;;;         not really part of the text being created;
+;;;         in any case, the hash value does not depend on
+;;;         characters at the end of the chunk that are not
+;;;         really part of the text being created
+;;;     whether all characters occupy 1 byte
+;;;         (as implemented here, that takes time proportional
+;;;         to the number of chunks, so the hash isn't really
+;;;         created in O(1) time)
+;;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define hash-bound 16777216) ; 2^24
+
+(define (%hash-value len i0 chunks)
+  (let* ((nchunks (vector-length chunks))
+         (first   (vector-ref chunks 0))
+         (last    (vector-ref chunks (- nchunks 1)))
+         ;; number of characters in the text being created
+         ;; plus the number of characters in the first chunk
+         ;; that aren't really part of the text being created
+         (nchars  (+ len i0))
+         ;; True if all but the last chunk are entirely Ascii.
+         (ascii-but-last?
+          (let loop ((j 0))
+            (let* ((sj  (vector-ref chunks j))
+                   (sjn (bytevector-length sj)))
+              (cond ((eq? sj last)
+                     #t)
+                    ((= sjn larceny:text-N)
+                     (loop (+ j 1)))
+                    (else #f))))))
+    (call-with-values
+        (lambda ()
+          (let* ((nbytes (bytevector-length last))
+                 (start (if (eq? first last) i0 0))
+                 (end   (+ i0
+                           (remainder len larceny:text-N))))
+            (define (combine h byte i)
+              ;; (write (list h byte i)) (newline)
+              (if (and (<= start i)
+                       (< i end))
+                  (remainder (+ (* 33 h) byte) hash-bound)
+                  h))
+            ;; We have to examine every byte of the last chunk,
+            ;; but we only hash on chars between start and end.
+            (let loop ((i 0)   ; character index
+                       (j 0)   ; byte index
+                       (h len) ; hash being computed
+                       (ascii? ascii-but-last?))
+              (if (= j nbytes)
+                  (values h ascii?)
+                  (let ((byte (bytevector-u8-ref last j)))
+                    (cond ((< byte 128)
+                           (loop (+ i 1)
+                                 (+ j 1)
+                                 (combine h byte i)
+                                 ascii?))
+                          ((< byte #x0800)
+                           (loop (+ i 1)
+                                 (+ j 2)
+                                 (combine h byte i)
+                                 #f))
+                          ((< byte #x10000)
+                           (loop (+ i 1)
+                                 (+ j 3)
+                                 (combine h byte i)
+                                 #f))
+                          (else
+                           (loop (+ i 1)
+                                 (+ j 4)
+                                 (combine h byte i)
+                                 #f))))))))
+      (lambda (h ascii?)
+        (+ h h (if ascii? 0 1))))))
+
+(define (text-hash txt)
+  (if (text? txt)
+      (larceny:text.hash txt)
+      (larceny:text-complain 'text-hash txt)))
+
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
 #;
 (define-record-type larceny:text-rtd
   (new-text0 k chunks)
@@ -74,12 +193,14 @@
 (define larceny:text-rtd
   (make-rtd ':text
             '#((immutable k)
-               (immutable chunks))))
+               (immutable chunks)
+               (immutable hash))))
 
 (define new-text0           (rtd-constructor larceny:text-rtd))
 (define text?               (rtd-predicate   larceny:text-rtd))
 (define larceny:text.k      (rtd-accessor    larceny:text-rtd 'k))
 (define larceny:text.chunks (rtd-accessor    larceny:text-rtd 'chunks))
+(define larceny:text.hash   (rtd-accessor    larceny:text-rtd 'hash))
 
 (define (text-write txt p)
   (let* ((q (open-output-string))
@@ -92,7 +213,9 @@
 (rtd-printer-set! larceny:text-rtd text-write)
 
 (define (%new-text len i0 chunks)
-  (new-text0 (length&i0 len i0) chunks))
+  (new-text0 (length&i0 len i0)
+             chunks
+             (%hash-value len i0 chunks)))
 
 (define larceny:the-empty-text
   (%new-text 0 0 (vector (make-bytevector 0))))
@@ -115,6 +238,7 @@
            (<= 0 i))
       (let* ((k      (larceny:text.k txt))
              (chunks (larceny:text.chunks txt))
+	     #;(h      (text-hash txt))
              (len    (length&i0.length k))
              (i0     (length&i0.i0 k))
              (i+i0   (+ i i0))
@@ -123,7 +247,8 @@
         (if (< i len)
             (let* ((sj (vector-ref chunks j))
                    (sjn (bytevector-length sj)))
-              (if (if (< j (- (vector-length chunks) 1))
+              (if #;(even? h)
+		  (if (< j (- (vector-length chunks) 1))
                       (= sjn larceny:text-N)
                       (= sjn (remainder (+ i0 len) larceny:text-N)))
                   (integer->char (bytevector-u8-ref sj ii))
@@ -286,7 +411,7 @@
 #;      ((string? txt)
          (%string->text (substring txt start end)))
         (else
-         (larceny:text-complain 'subtext txt start end))))         
+         (larceny:text-complain 'subtext txt start end))))
 
 (define (%subtext txt start end)
   (let* ((k      (larceny:text.k txt))
